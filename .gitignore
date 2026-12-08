@@ -1,0 +1,17 @@
+# Editors and OS
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Local Claude Code settings (not shared)
+.claude/settings.local.json
+
+# Common dependencies and build output (adjust per project)
+node_modules/
+target/
+dist/
+build/
+.env
+.env.*
+!.env.example
