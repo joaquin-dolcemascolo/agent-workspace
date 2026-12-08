@@ -47,7 +47,7 @@ Answer these four questions in order. The first **yes** makes the task CRITICAL.
 
 If all answers are **no**: STANDARD for P0/P1 work, LIGHT for P2 work, docs, renames, dead-code removal, and non-security config. If in doubt, go up one level.
 
-**Path rule (overrides everything):** a pull request that changes any of these paths is never merged automatically. It is left ready for a human: `AGENTS.md`, `CLAUDE.md`, `.claude/**`, `planning/kickoff/**`, `scripts/**`, `.github/**`, any test or build configuration file, and any package manifest or lockfile (`package.json`, `package-lock.json`, `pom.xml`, `build.gradle*`, `requirements*.txt`, `pyproject.toml`, `go.mod`, `go.sum`, `Cargo.toml`, `Cargo.lock`, `*.csproj`, and similar). Adding or changing a dependency is always a human decision.
+**Path rule (overrides everything):** a pull request that changes any of these paths is never merged automatically. It is left ready for a human: `AGENTS.md`, `CLAUDE.md`, `.claude/**`, `planning/kickoff/**`, `planning/contracts/**`, `scripts/**`, `.github/**`, any test or build configuration file, and any package manifest or lockfile (`package.json`, `package-lock.json`, `pom.xml`, `build.gradle*`, `requirements*.txt`, `pyproject.toml`, `go.mod`, `go.sum`, `Cargo.toml`, `Cargo.lock`, `*.csproj`, and similar). Adding or changing a dependency is always a human decision.
 
 **Reclassification:** an implementer that finds a **yes** while working stops and reports it. The orchestrator reclassifies the task.
 
@@ -73,7 +73,13 @@ The branch exists only once a task is claimed. Creating a ref is atomic, so this
 
 ## Dispatch
 
-Dispatch the implementer for the criticality, with `isolation: "worktree"`, and paste the issue body and the relevant `planning/contracts/` sections into the prompt. The implementer checks out the claimed branch, makes the change, opens a pull request against `main` that contains `Closes #<issue>`, and reports. It does not change status or labels, and it does not merge.
+Dispatch the implementer for the criticality, with `isolation: "worktree"`, and pass the issue body. Contracts rules:
+- Each issue has a `Contracts:` line: area names from `planning/contracts/README.md`, or `none`. Do not dispatch if it is missing, or if it names an area that is not `accepted` in the index.
+- Prompts to the implementer and the reviewer carry the area names, not file contents. Both read the index and those files from their worktree.
+- A change to `apps/api/openapi.json` touches the areas named by its operations' tags. If the diff changes the API, `none` is invalid.
+- Implementer: if the change needs an undeclared area, a new area, or two rules contradict each other, stop and report. Never create or edit files in `planning/contracts/`.
+- Reviewer: if the diff touches an undeclared area, return `CHANGES REQUESTED` with `undeclared area: <name>`.
+- If the acceptance criteria need an undeclared area, the orchestrator sets the task `Blocked` and does not count a round. The implementer checks out the claimed branch, makes the change, opens a pull request against `main` that contains `Closes #<issue>`, and reports. It does not change status or labels, and it does not merge.
 
 ## Review (CRITICAL and STANDARD)
 
@@ -96,10 +102,10 @@ Before the review, the orchestrator checks the diff. If a LIGHT task deletes a t
 2. Accept it if its SHA is the current head, or if the head is a merge commit whose first parent is that SHA and whose second parent is an ancestor of `origin/main`.
 3. If the branch is behind `main` with conflicts, the task goes back to the implementer and counts as a round. No merge.
 4. If the branch is behind `main` without conflicts, update it with `main`. Then, on the new head, the gate runs these checks itself. There is no CI to wait for.
-   - (a) Run the test suite with the command in `planning/DEV_ENV.md`. If it fails, stop.
-   - (b) Regenerate the OpenAPI file with the command in the OpenAPI section of `planning/DEV_ENV.md`. If `git diff --exit-code -- apps/api/openapi.json` shows changes, stop: the committed file was stale.
-   - (c) If `planning/contracts/` changed on `origin/main` after the verdict's SHA (`git log <verdict-sha>..origin/main -- planning/contracts/` is not empty), the verdict is void. Run `task-reviewer` again on the current head, automatically, and continue only if it approves.
-   - A failure in (a) or (b) sends the task back to the implementer and counts as a round.
+   - (b) Run the test suite with the command in `planning/DEV_ENV.md`. If it fails, stop.
+   - (c) Regenerate the OpenAPI file with the command in the OpenAPI section of `planning/DEV_ENV.md`. If `git diff --exit-code -- apps/api/openapi.json` shows changes, stop: the committed file was stale.
+   - (a) If `planning/contracts/` changed on `origin/main` after the verdict's SHA (`git log <verdict-sha>..origin/main -- planning/contracts/` is not empty), push the updated head if the update made one, and stop. The new head needs a new review: run `task-reviewer` again automatically. The next run passes this check, because the approved head will include the new contracts.
+   - A failure in (b) or (c) sends the task back to the implementer and counts as a round.
 5. Check the path rule. If it applies, stop and leave the pull request for a human.
 6. Merge with `gh pr merge --squash --match-head-commit <head>`. One merge at a time.
 

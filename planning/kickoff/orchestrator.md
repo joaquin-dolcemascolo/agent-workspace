@@ -27,7 +27,7 @@ Accepted contracts do not change inside an implementation task. If a task contra
 2. **Pick** up to two tasks: status `Todo`, every `Depends on` issue `Done`, not `Proposed`.
 3. **Classify** the criticality with the four questions in `AGENTS.md`, and set the `crit:*` label.
 4. **Claim** each task by creating its branch through the API. If the branch already exists, skip the task.
-5. **Dispatch** the implementer for that criticality with `isolation: "worktree"}`, pasting the issue body and the relevant `planning/contracts/` sections.
+5. **Dispatch** the implementer for that criticality with `isolation: "worktree"`, passing the issue body and the area names from its `Contracts:` line.
 6. **When the implementer returns:** dispatch `task-reviewer` (CRITICAL and STANDARD), publish the verdict marker, and run the merge gate when the verdict allows it. Follow the review rounds and the merge gate exactly as written in `AGENTS.md`.
 7. **Report** in three lines: what was dispatched, what was merged, what is blocked and why.
 

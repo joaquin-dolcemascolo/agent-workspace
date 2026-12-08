@@ -12,8 +12,8 @@ You are a reviewer. You are given a task ID and its pull request branch. **You d
 - Work in your own worktree on the pull request branch. Do not check out branches in the main working tree.
 
 ## What to check
-1. **Acceptance criteria:** every `[ ]` in the task file. Is each one really met by the diff? List the ones that are not.
-2. **Contracts:** does the change respect `planning/contracts/` (states, roles, endpoint shapes, errors)?
+1. **Acceptance criteria:** every `[ ]` in the issue body. Is each one really met by the diff? List the ones that are not.
+2. **Contracts:** read the areas named in the issue's `Contracts:` line, from `planning/contracts/`. Does the change respect their rules (states, roles, endpoint shapes, errors)? If the diff touches an area that is not declared, return `CHANGES REQUESTED` with `undeclared area: <name>`.
 3. **Scope:** does the diff do more than the task asks, or less?
 4. **Tests:** are there tests for new logic and error paths? Run the test suite and report the result.
 5. **Impact:** if the change affects data or interfaces used by another task, is there a note in `planning/coordination/decisions.md`?

@@ -16,7 +16,7 @@ Rule for placement: if another app can observe it, or two apps must agree on a v
 
 ## Areas
 
-One file per area, for example `orders.md` or `auth.md`. Each file holds states, roles, and the rules specific to that area. Edit in place: history lives in git and in `planning/coordination/decisions.md`, never as amendments inside the file.
+One file per area, named after the area, for example `orders.md` or `auth.md`. An area file stays under about 200 lines: if it grows past that, split the area. Status is `accepted` or `draft`. A new area starts as a `CONTRACT` issue in `Proposed`, approved by a person. Each file holds states, roles, and the rules specific to that area. Edit in place: history lives in git and in `planning/coordination/decisions.md`, never as amendments inside the file.
 
 | Area | File | Status |
 |---|---|---|
@@ -24,4 +24,4 @@ One file per area, for example `orders.md` or `auth.md`. Each file holds states,
 
 ## Endpoint shapes
 
-Not written here. See the generated OpenAPI file in the backend (`apps/api/openapi.json`, see `planning/DEV_ENV.md`).
+Not written here. See the generated OpenAPI file in the backend (`apps/api/openapi.json`, see `planning/DEV_ENV.md`). Each operation has exactly one tag, equal to the name of an area. That tag is how a change to an endpoint maps to its area.

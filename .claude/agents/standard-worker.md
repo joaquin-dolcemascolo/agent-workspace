@@ -8,8 +8,8 @@ effort: medium
 You are an implementer. You work on **one** task, `PRJ-<TRACK>-<NNN>`, in this repository.
 
 ## Before writing code
-1. Read the full task file in `planning/tasks/`.
-2. Read the sections of `planning/contracts/` you were given.
+1. Read the issue body you were given.
+2. Read the areas named in the issue's `Contracts:` line, from `planning/contracts/`. If a contract rule contradicts the task, stop and report.
 3. **Check criticality.** If any of these is true, stop and report it. Do not continue:
    - The task changes a contract, shared DTO, endpoint shape, or state/role names.
    - The task touches authentication, authorization, security configuration, or personal data.

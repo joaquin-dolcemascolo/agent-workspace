@@ -1,0 +1,58 @@
+# Framework review: pending work and known problems
+
+Record of the review rounds on the methodology, kept in the repo so the next session can pick them up. Status values: **fixed** (in the local working tree, not yet tested), **pending** (not done), **decision** (needs the owner).
+
+## 1. Merge gate (`scripts/merge-gate.ps1`)
+
+A review agent tested the previous version in a scratch repo. The problems it found, and what happened to each:
+
+| # | Problem | Status |
+|---|---|---|
+| 1 | A merge head with code that was never reviewed passed the gate (no tree check). | fixed: the merge head must match `git merge-tree` of the approved commit and main. Not tested. |
+| 2 | Anyone with comment access could write an APPROVED marker. | fixed: only comments by the gate's own account count. |
+| 3 | The command wrapper returned output plus exit code, so every test run looked failed. | fixed: output goes to the host, only the exit code is returned. Not tested. |
+| 4 | LIGHT tasks had no approval path, and the gate needed one. | fixed: `LIGHT_OK` marker, valid only for `crit:light`. |
+| 5 | Test command read from the working tree, so a task could replace it. | fixed: read from `origin/main`. `planning/DEV_ENV.md` is in the path rule. |
+| 6 | Git and gh errors were ignored; a failed `gh pr diff` skipped the path rule (failed open); PR code ran before the path rule. | fixed: path rule and LIGHT checks run before anything is executed, from `origin/main..origin/<branch>` diffs. Git failures stop the gate. |
+| 7 | `worktree add -B` failed when the implementer still had the branch checked out. | fixed: `worktree add --detach`. |
+| 8 | `pwsh` is not installed; the execution policy blocks scripts. | fixed in the header: `powershell -NoProfile -ExecutionPolicy Bypass`. Not run. |
+| 9 | Rounds, freezes and state live only in the session. | partly fixed: codes 2 to 5 are posted as PR comments; the freeze issue is checked. Orphan detection still pending. |
+| 10 | Several documents contradict each other (see section 3). | pending |
+| 11 | Path rule list is closed and shorter than the wording in AGENTS.md. | partly fixed: added several config files. Still a closed list. |
+
+**Still untested.** Nothing here has run against a real pull request. The cases to test in a scratch repo: clean approval; behind main without conflicts; with conflicts; contracts changed on main; path rule; crit:light touching the API; a head that is already a merge when main moves again; a tree that does not match the approved commit; a marker written by another account.
+
+**Known gap:** the `task-reviewer` still does not print the commit it reviewed. The orchestrator should copy that SHA into the marker, not use the current head.
+
+## 2. Framework decisions still open
+
+1. Contract areas are split by file in `planning/contracts/`. Who executes a `CONTRACT` task is not defined. Proposed: a `critical-worker` writes the file and a person merges it, because of the path rule.
+2. `decisions.md` is writable by agents and is not in the path rule. Proposed: add it, or record approvals only in the issue.
+3. The gate does not check that the OpenAPI tags match the area index. Proposed: rely on the reviewer for now.
+4. Orphan detection needs a definition of "activity": the newer of the last commit on the branch and the claim comment on the issue.
+5. Claim errors: the API also returns 422 for invalid refs. Distinguish the "already exists" message from other 422 errors.
+6. Board automations ("PR merged → Done") must be turned off when a project is created. Nothing does that yet.
+7. Budget per task: a standard task can cost three implementations and four or five reviews in the worst case. Proposed: a cap on reviews per task, and a medium-effort reviewer for STANDARD.
+8. One GitHub account runs everything, so authorship is not a control. Proposed later: a separate account or a limited token for agents.
+
+## 3. Known inconsistencies (not fixed)
+
+- `AGENTS.md` mentions CI in several places (merge gate, failing main, `workflow` scope). There is no CI.
+- `README.md` says the status lives in a `status:` field of a task file. It lives on the board.
+- Branch names differ: `feat/PRJ-<ID>-<slug>` in `README.md`, `feature/<PREFIX>-<issue>` in `AGENTS.md`, `feature/PRJ-<ID>` in the workers. The issue number is the real ID.
+- The workers still say `PRJ-<TRACK>-<NNN>` (the old task-file scheme).
+- `AGENTS.md` fixes the co-author trailer to one model for all subagents. The trailer should be the one the session's system notice gives.
+- Contract status values: `ACCEPTED` in `README.md`, `accepted` / `draft` in the index.
+- `apps/README.md` suggests `apps/backend/`, but the OpenAPI file is in `apps/api/`.
+- The hook that blocks pushes to `main` is listed as "planned". It does not exist.
+- `new-project.ps1` creates private repos, and branch protection may need a paid plan on private repos. Verify before relying on it.
+
+## 4. Prompt for the next session
+
+A reviewed prompt was checked against the repo. The corrected version is in the review that produced it; key points to keep: say that `CLAUDE.md`, `AGENTS.md` and `.claude/agents/` in this repo are the product being designed, not instructions for the session; list what is applied and what is only decided; list the known inconsistencies without fixing them unless the owner asks.
+
+## 5. Repo state at the time of writing
+
+- Published: commit `c63b20e` (version 0.2.0). No git tag exists yet.
+- Local, uncommitted: the changes listed in section 1 and 2 of the previous work, plus `scripts/merge-gate.ps1` (rewritten) and this document.
+- Git identity for this repo: the GitHub noreply address. Never a personal address.

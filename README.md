@@ -11,19 +11,16 @@ Each project is a monorepo: application code, planning, and the rules that agent
 ├── CLAUDE.md                     # Always-loaded instructions for Claude Code (imports AGENTS.md)
 ├── AGENTS.md                     # Protocol: roles, criticality, claims, reviews, merges
 ├── .claude/agents/               # Subagents: critical-worker, standard-worker, light-worker, task-reviewer
-├── planning/                     # Source of truth: tasks, contracts, backlog, decisions, metrics
+├── planning/                     # Stable context. Tasks live in GitHub issues, not in files
 │   ├── README.md
-│   ├── BACKLOG.md                # Index of tasks, status and dependencies
-│   ├── contracts/                # Cross-cutting decisions, one file per area (+ README index)
-│   ├── DEPENDENCIES.md
+│   ├── contracts/                # Boundary between apps: README index + one file per area
 │   ├── GLOSSARY.md
-│   ├── DEV_ENV.md                # How to run the project locally
+│   ├── DEV_ENV.md                # Local setup, tests command, OpenAPI command, smoke URL
 │   ├── METHODOLOGY_VERSION       # Version of agent-workspace this project was created from
-│   ├── tasks/                    # One file per task: PRJ-<TRACK>-<NNN>.md
-│   ├── coordination/             # decisions.md and blockers.md
-│   ├── metrics/tasks.csv         # One line per finished task
-│   ├── templates/task.md
+│   ├── coordination/decisions.md # Log of accepted contract changes
+│   ├── templates/task.md         # Issue body template
 │   └── kickoff/orchestrator.md   # Prompt and launch command for the orchestrator
+├── scripts/merge-gate.ps1        # The only path to a merge (checks, contracts, path rule)
 └── apps/                         # Application code (backend, web, mobile, ...)
 ```
 
@@ -42,7 +39,7 @@ Alternative without the script: on GitHub, click "Use this template", then repla
 ## Using it
 
 1. Fill in `planning/contracts/`, `GLOSSARY.md` and `DEV_ENV.md`.
-2. Create the first tasks in `planning/tasks/` from `planning/templates/task.md`, and list them in `planning/BACKLOG.md`.
+2. Create the first issues from `planning/templates/task.md`, one per task, on the project board.
 3. Start the orchestrator with the command in `planning/kickoff/orchestrator.md`.
 4. The orchestrator classifies tasks, dispatches subagents in isolated worktrees, reviews, and merges. Humans intervene only in the cases listed in `AGENTS.md`.
 

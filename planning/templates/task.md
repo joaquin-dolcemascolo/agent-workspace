@@ -9,6 +9,7 @@ Remove this comment block when you copy the template.
 **Priority:** P0 | P1 | P2
 **Estimate:** S | M | L | XL
 **Depends on:** #<issue>, #<issue>  (or "none")
+**Contracts:** <area>, <area>  (area names from planning/contracts/README.md, or "none")
 
 ## Context
 Why this task exists. Current state of the code (concrete file paths), what is mocked or broken.

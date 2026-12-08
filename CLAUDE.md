@@ -10,7 +10,7 @@ Complete this section when the project starts. Add a rule each time an agent mak
 - Run tests: _(complete)_
 - OpenAPI regeneration command: see the OpenAPI section of `planning/DEV_ENV.md`
 - Run the project locally: see `planning/DEV_ENV.md`
-- Before changing any contract, read `planning/contracts/`.
+- Contracts for each task are named in its issue. Dispatch rules are in `AGENTS.md`.
 
 ## Code principles
 
