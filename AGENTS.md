@@ -47,7 +47,7 @@ Answer these four questions in order. The first **yes** makes the task CRITICAL.
 
 If all answers are **no**: STANDARD for P0/P1 work, LIGHT for P2 work, docs, renames, dead-code removal, and non-security config. If in doubt, go up one level.
 
-**Path rule (overrides everything):** a pull request that changes any of these paths is never merged automatically. It is left ready for a human: `AGENTS.md`, `CLAUDE.md`, `.claude/**`, `planning/kickoff/**`, `planning/contracts/**`, `scripts/**`, `.github/**`, any test or build configuration file, and any package manifest or lockfile (`package.json`, `package-lock.json`, `pom.xml`, `build.gradle*`, `requirements*.txt`, `pyproject.toml`, `go.mod`, `go.sum`, `Cargo.toml`, `Cargo.lock`, `*.csproj`, and similar). Adding or changing a dependency is always a human decision.
+**Path rule (overrides everything):** a pull request that changes any of these paths is never merged automatically. It is left ready for a human: `AGENTS.md`, `CLAUDE.md`, `.claude/**`, `planning/kickoff/**`, `planning/contracts/**`, `planning/coordination/**`, `scripts/**`, `.github/**`, any test or build configuration file, and any package manifest or lockfile (`package.json`, `package-lock.json`, `pom.xml`, `build.gradle*`, `requirements*.txt`, `pyproject.toml`, `go.mod`, `go.sum`, `Cargo.toml`, `Cargo.lock`, `*.csproj`, and similar). Adding or changing a dependency is always a human decision.
 
 **Reclassification:** an implementer that finds a **yes** while working stops and reports it. The orchestrator reclassifies the task.
 

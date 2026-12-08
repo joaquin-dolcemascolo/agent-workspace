@@ -27,7 +27,7 @@ A review agent tested the previous version in a scratch repo. The problems it fo
 ## 2. Framework decisions still open
 
 1. Contract areas are split by file in `planning/contracts/`. Who executes a `CONTRACT` task is not defined. Proposed: a `critical-worker` writes the file and a person merges it, because of the path rule.
-2. `decisions.md` is writable by agents and is not in the path rule. Proposed: add it, or record approvals only in the issue.
+2. ~~`decisions.md` is writable by agents and is not in the path rule.~~ Decided: `planning/coordination/**` is in the path rule (`AGENTS.md` and `scripts/merge-gate.ps1`). Approvals stay recorded in `decisions.md`.
 3. The gate does not check that the OpenAPI tags match the area index. Proposed: rely on the reviewer for now.
 4. Orphan detection needs a definition of "activity": the newer of the last commit on the branch and the claim comment on the issue.
 5. Claim errors: the API also returns 422 for invalid refs. Distinguish the "already exists" message from other 422 errors.
