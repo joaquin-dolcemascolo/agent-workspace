@@ -1,17 +1,14 @@
----
-id: PRJ-XX-NNN
-title: <short imperative title>
-track: BE | FE | MOB | CONTRACT | INFRA | QA | DOCS
-type: feature | bug | debt | decision | chore
-status: todo            # todo | blocked | in-progress | in-review | done
-priority: P0 | P1 | P2
-criticality: CRITICAL | STANDARD | LIGHT   # set by the orchestrator, see AGENTS.md
-estimate: S | M | L | XL
-depends_on: []          # [PRJ-CONTRACT-001, ...]
-blocks: []
-owner: unassigned
-claimed_at:             # timestamp of the claim; empty if not claimed
----
+<!--
+Issue template. Create each task as a GitHub issue with this body.
+Status lives in the project board's Status field. Criticality lives in a crit:* label.
+Remove this comment block when you copy the template.
+-->
+
+**Track:** BE | FE | MOB | CONTRACT | INFRA | QA | DOCS
+**Type:** feature | bug | debt | decision | chore
+**Priority:** P0 | P1 | P2
+**Estimate:** S | M | L | XL
+**Depends on:** #<issue>, #<issue>  (or "none")
 
 ## Context
 Why this task exists. Current state of the code (concrete file paths), what is mocked or broken.
@@ -24,12 +21,9 @@ What must be true when the task is done.
 - Excludes: …
 
 ## Acceptance criteria
-Verifiable. Ticked `[x]` when met. The wording is never changed.
+Verifiable. Ticked `[x]` on the branch when met. The wording is never changed.
 - [ ] …
 - [ ] …
 
 ## Verification
 How to check the feature end to end (command, steps, or flow in the app).
-
-## Notes
-Decisions made during implementation, pull request links, merge reference.

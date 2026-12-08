@@ -1,26 +1,34 @@
 # Planning
 
-Source of truth for the project: context, tasks, contracts, and decisions. Agents read this before touching code.
+Planning lives in GitHub, not in files. This folder holds only the stable context that agents read.
 
 ```
 planning/
 ├── README.md             # This file
-├── BACKLOG.md            # Index: one row per task, with status and dependencies
-├── CONTRACTS.md          # Cross-cutting decisions that affect many tasks
-├── DEPENDENCIES.md       # Dependency graph
+├── contracts/            # Cross-cutting decisions, one file per area (+ README index)
 ├── GLOSSARY.md           # Domain vocabulary
-├── DEV_ENV.md            # Local development environment
+├── DEV_ENV.md            # Local environment, smoke URL, and tests command
 ├── METHODOLOGY_VERSION   # agent-workspace version this project started from
-├── templates/task.md     # Task template
-├── tasks/                # PRJ-<TRACK>-<NNN>.md, one task per file
-├── coordination/         # decisions.md and blockers.md
-├── metrics/tasks.csv     # One line per finished task
-└── kickoff/              # Orchestrator prompt and launch command
+├── templates/task.md     # Issue body template
+├── coordination/
+│   └── decisions.md      # Log of accepted contract changes (append only)
+└── kickoff/orchestrator.md
 ```
+
+## Where things live
+
+| Item | Lives in |
+|---|---|
+| Tasks | GitHub issues, one per task, body from `templates/task.md` |
+| Status | Status field of the project board |
+| Criticality | `crit:*` label on the issue |
+| Dependencies | `Depends on: #N` in the issue body |
+| Verdicts | Comments on the pull request, written by the orchestrator |
+| Code | Branches `feature/PRJ-<issue>` and `fix/PRJ-<issue>`, merged to `main` |
 
 ## Tracks
 
-| Track | Prefix | What it covers |
+| Track | Prefix | Covers |
 |---|---|---|
 | Contract | `CONTRACT` | Blocking cross-cutting definitions. Done first. |
 | Backend | `BE` | Server logic and API |
@@ -30,16 +38,8 @@ planning/
 | Quality | `QA` | Testing, technical debt |
 | Docs | `DOCS` | Documentation |
 
-Remove the tracks the project does not use, and add the ones it needs.
-
-## Statuses
-
-`todo` → `in-progress` → `in-review` → `done`, with `blocked` as a side state for external blockers or human decisions.
-
-- `status:` in a task's front matter is the source of truth.
-- Only the orchestrator writes it, and only on `main`.
-- `BACKLOG.md` must reflect it.
+Keep the tracks the project uses and remove the rest. The track goes in the issue title, for example `[BE] Create order endpoint`.
 
 ## Definition of done
 
-Describe here what must be true for the project to be considered ready. For example: the main user flow works end to end.
+Describe what must be true for the project to be ready. For example: the main user flow works end to end.

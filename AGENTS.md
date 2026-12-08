@@ -1,82 +1,157 @@
 # Agent protocol
 
-Goal: several agents work in parallel without overlapping, leave enough trace for the next session to resume with no prior context, and merge autonomously when checks pass.
+Goal: agents work in parallel, leave a trace that the next session can resume from, and merge automatically only when checks pass. Humans intervene only where this file says so.
+
+Branching is trunk-based: `main` is the only long-lived branch. Versions are marked with tags.
 
 ## Roles
 
 | Role | Does | Runs as |
 |---|---|---|
-| Orchestrator | Reads `planning/`, claims tasks, classifies criticality, dispatches, reviews results, merges. **Never writes product code.** | Main Claude Code session, started with the command in `planning/kickoff/orchestrator.md` |
-| `critical-worker` | Contracts, authentication, authorization, state machines, migrations, security, P0 tasks that block others | Subagent |
+| Orchestrator | Reconciles state, claims tasks, classifies criticality, dispatches, publishes verdicts, merges. **Never writes product code.** | Main session: `claude --model claude-opus-5-5 --effort medium` |
+| `critical-worker` | Contracts, auth, state machines, migrations, security, CI/build config, P0 tasks that block others | Subagent |
 | `standard-worker` | P0/P1 features and normal chores | Subagent |
-| `light-worker` | P2 tasks, docs, renames, bounded cleanup, non-security configuration | Subagent |
-| `task-reviewer` | Audits a pull request against acceptance criteria and contracts. Does not implement. | Subagent |
+| `light-worker` | P2 work, docs, renames, bounded cleanup, non-security config | Subagent |
+| `task-reviewer` | Reviews a pull request and returns a verdict as text. Does not publish, does not merge. | Subagent |
+
+## State
+
+- Each task is a GitHub issue. The issue body holds context, scope, acceptance criteria, and `Depends on: #N`.
+- Status is the **Status** field of the project board: `Proposed`, `Todo`, `In progress`, `In review`, `Blocked`, `Done`.
+- The orchestrator resolves field and option IDs by name at session start (`gh project field-list`). Built-in project automations stay off, so the orchestrator is the only writer.
+- Criticality is a label on the issue: `crit:light`, `crit:standard`, `crit:critical`.
+- Git and GitHub hold the facts. Status is reconciled from the facts at session start.
+
+### Reconciliation (session start)
+
+| Fact | Status |
+|---|---|
+| PR merged | `Done` (close the issue if still open) |
+| PR open, valid verdict for its head | `In review` (ready for the gate) |
+| PR open, no valid verdict | `In review` |
+| Branch exists, no PR, activity within 24 h | `In progress` |
+| Branch exists, no PR, no activity for 24 h | Orphan (see below) |
+| PR closed without merge | `Blocked`, with a comment |
+| No branch | `Todo` |
+
+Reconciliation only moves status forward in this table. It never changes `Proposed`, `Blocked`, or `Done`. Once `Done`, a task stays `Done`.
 
 ## Criticality
 
-Answer these in order. The first **yes** makes the task CRITICAL.
+Answer these four questions in order. The first **yes** makes the task CRITICAL.
 
 1. Does it change a contract, a shared DTO, an endpoint shape, or state/role names?
-2. Does it touch authentication, authorization, security configuration (CORS, CSRF, secrets, CI), or personal data?
+2. Does it touch authentication, authorization, security configuration (CORS, CSRF, secrets), personal data, CI, or build and test configuration?
 3. Does it touch a state machine, migrations, or existing data?
 4. Is it P0, and does another task consume its output through a contract or data?
 
-If all answers are **no**: STANDARD for P0/P1 features and chores; LIGHT for P2 tasks, docs, renames, dead-code removal, and non-security configuration.
+If all answers are **no**: STANDARD for P0/P1 work, LIGHT for P2 work, docs, renames, dead-code removal, and non-security config. If in doubt, go up one level.
 
-If in doubt, go up one level.
+**Path rule (overrides everything):** a pull request that changes any of these paths is never merged automatically. It is left ready for a human: `AGENTS.md`, `CLAUDE.md`, `.claude/**`, `planning/kickoff/**`, `scripts/**`, `.github/**`, any test or build configuration file, and any package manifest or lockfile (`package.json`, `package-lock.json`, `pom.xml`, `build.gradle*`, `requirements*.txt`, `pyproject.toml`, `go.mod`, `go.sum`, `Cargo.toml`, `Cargo.lock`, `*.csproj`, and similar). Adding or changing a dependency is always a human decision.
 
-**Reclassification:** an implementer that finds a **yes** while working stops and reports it. The orchestrator reclassifies the task and dispatches the right level.
+**Reclassification:** an implementer that finds a **yes** while working stops and reports it. The orchestrator reclassifies the task.
 
 | Criticality | Implementer | Review | Merge |
 |---|---|---|---|
-| CRITICAL | `critical-worker` | `task-reviewer`, mandatory | Automatic when review approves and tests pass |
-| STANDARD | `standard-worker` | `task-reviewer`, mandatory | Automatic when review approves and tests pass |
-| LIGHT | `light-worker` | None | Automatic when tests pass |
+| CRITICAL | `critical-worker` | Mandatory | Gate, unless the path rule applies |
+| STANDARD | `standard-worker` | Mandatory | Gate, unless the path rule applies |
+| LIGHT | `light-worker` | None | Gate, only if CI is green |
 
-## Task lifecycle
+## Claim
 
-1. **Pick.** Status `todo`, no owner, and every `depends_on` is `done`. A task with unmet dependencies is skipped and stays `todo`.
-2. **Claim** (orchestrator only). Pull `main`. Set `status: in-progress`, `owner: orchestrator-<session>`, and `claimed_at: <timestamp>`. Commit and push to `main`. If the push is rejected, another session claimed the task: pull and pick another.
-3. **Dispatch.** Start the implementer in an isolated worktree on branch `feat/PRJ-<ID>-<slug>`. Pass the task file path and the relevant sections of `CONTRACTS.md`, pasted in full.
-4. **Implement.** The implementer writes the code and tests, ticks its acceptance criteria on its own branch, and opens a pull request that references the task ID. It does **not** change `status:` and does **not** push to `main`.
-5. **Review** (CRITICAL and STANDARD). The reviewer works in its own worktree on the pull request branch and returns `APPROVED` or `CHANGES REQUESTED`, with `file:line` references.
-   - On `CHANGES REQUESTED`, the orchestrator dispatches the same implementer on the same branch. **Maximum two rounds.**
-   - If the task is still not approved after two rounds, the orchestrator sets `status: blocked` and records the reason in `coordination/blockers.md`. A human decides next.
-6. **Merge** (orchestrator). Merge when the review is `APPROVED` (or the task is LIGHT) and the test suite passes on the pull request branch. Record the merge in the task file's `Notes`.
-7. **Done.** At the start of the next session, the orchestrator sets `status: done` on every task whose pull request is merged, appends a line to `metrics/tasks.csv`, and commits to `main`.
+After picking a task, the orchestrator creates its branch through the API:
 
-## Orphan claims
+```
+gh api repos/{owner}/{repo}/git/refs -f ref=refs/heads/feature/<PREFIX>-<issue> -f sha=<main sha>
+```
 
-A claim is orphaned when its session died and nothing has moved since.
+- Use `fix/` instead of `feature/` for fix tasks.
+- If the API answers 422, the branch already exists, so the task is taken. Skip it.
+- If it succeeds, set the status to `In progress` and comment on the issue with the session ID.
 
-- **Activity** = the last commit on `feat/PRJ-<ID>-*`, or `claimed_at` if there is no branch.
-- **Threshold:** 24 hours without activity.
-- **No branch:** the orchestrator releases the claim itself (`status: todo`, `owner: unassigned`, `claimed_at` cleared) and notes why in the task. Nothing is lost.
-- **With a branch:** the orchestrator sets `status: blocked` and records it in `blockers.md`. A human decides, because the branch may still be in use.
+The branch exists only once a task is claimed. Creating a ref is atomic, so this works even with more than one session.
+
+## Dispatch
+
+Dispatch the implementer for the criticality, with `isolation: "worktree"`, and paste the issue body and the relevant `planning/contracts/` sections into the prompt. The implementer checks out the claimed branch, makes the change, opens a pull request against `main` that contains `Closes #<issue>`, and reports. It does not change status or labels, and it does not merge.
+
+## Review (CRITICAL and STANDARD)
+
+Before the review, the orchestrator checks the diff. If a LIGHT task deletes a test file or removes an assertion, or if its diff touches `apps/api/openapi.json`, it is reclassified to STANDARD and goes through review.
+
+1. The orchestrator dispatches `task-reviewer` on the pull request head, in its own worktree.
+2. The reviewer returns `APPROVED` or `CHANGES REQUESTED`, the list of issues as `file:line`, and the commit SHA it reviewed.
+3. The orchestrator publishes the verdict as a comment on the pull request, with this marker as the first line:
+
+   `<!-- verdict v1 sha=<40-hex> result=APPROVED|CHANGES_REQUESTED -->`
+
+   Only the orchestrator writes this marker.
+4. On `CHANGES REQUESTED`, the same implementer works on the same branch. **Two rounds at most.** If the task is still not approved after round two, it becomes `Blocked` with a comment.
+
+## Merge gate
+
+`scripts/merge-gate` is the only path to a merge. The orchestrator runs it from the version on `origin/main`, never from a working tree.
+
+1. Find the latest verdict marker with `result=APPROVED` on the pull request.
+2. Accept it if its SHA is the current head, or if the head is a merge commit whose first parent is that SHA and whose second parent is an ancestor of `origin/main`.
+3. If the branch is behind `main` with conflicts, the task goes back to the implementer and counts as a round. No merge.
+4. If the branch is behind `main` without conflicts, update it with `main`. Then, on the new head, the gate runs these checks itself. There is no CI to wait for.
+   - (a) Run the test suite with the command in `planning/DEV_ENV.md`. If it fails, stop.
+   - (b) Regenerate the OpenAPI file with the command in the OpenAPI section of `planning/DEV_ENV.md`. If `git diff --exit-code -- apps/api/openapi.json` shows changes, stop: the committed file was stale.
+   - (c) If `planning/contracts/` changed on `origin/main` after the verdict's SHA (`git log <verdict-sha>..origin/main -- planning/contracts/` is not empty), the verdict is void. Run `task-reviewer` again on the current head, automatically, and continue only if it approves.
+   - A failure in (a) or (b) sends the task back to the implementer and counts as a round.
+5. Check the path rule. If it applies, stop and leave the pull request for a human.
+6. Merge with `gh pr merge --squash --match-head-commit <head>`. One merge at a time.
+
+## After merge
+
+- Set the status to `Done`. The `Closes #N` reference closes the issue.
+- If `planning/DEV_ENV.md` defines a smoke URL, check the production `/version` endpoint until it reports the merged SHA, then run the smoke test.
+- If the smoke test fails: freeze merges (comment on the pinned `Freeze` issue), create a CRITICAL `fix/` task with the failure output, and notify the human. **There is no automatic revert.**
+
+## Failing main
+
+If CI fails on `main`, the orchestrator dispatches nothing new. It creates a CRITICAL `fix/` task with the test output, with secrets and local paths removed. That fix goes through the normal review. If the fix fails twice, a human decides.
+
+## Migrations
+
+Migrations are always CRITICAL. They move forward only, in two steps (expand, then contract). They are never reverted automatically. Previews use their own database, never production's.
+
+## Orphans
+
+A task is orphaned when its branch exists, there is no pull request, and nothing has happened for 24 hours.
+
+- If the branch has no commits beyond `main`: the orchestrator deletes the branch and sets the status to `Todo`.
+- If the branch has commits or a pull request: the orchestrator sets `Blocked` with a comment. A human decides, because the work may be valuable.
 
 ## Session start
 
-1. Read `CLAUDE.md`, `planning/BACKLOG.md`, and `planning/coordination/*.md`.
-2. Read `git log` for recent activity.
-3. Run the test suite on `main`. If it fails, stop and record a blocker: do not dispatch on a broken base.
-4. Mark merged tasks as `done` (step 7 above).
-5. Release or block orphan claims (see above).
-6. Pick and dispatch tasks.
+1. Check `gh auth status`: the expected account, and the scopes `repo`, `project`, and `workflow`. If anything differs, stop.
+2. Read `CLAUDE.md`, `planning/README.md`, `planning/contracts/`, and `planning/DEV_ENV.md`.
+3. Run the tests on `main`. If they fail, follow "Failing main" and dispatch nothing else.
+4. Resolve the project's field and option IDs by name.
+5. Reconcile the board from the facts (table above).
+6. Release or block orphans.
+7. Pick tasks: status `Todo`, every `Depends on` issue is `Done`, and no `Proposed` tasks.
+
+## Proposed tasks
+
+Agents may create issues, but they always start as `Proposed`. The orchestrator never takes a `Proposed` task. A human moves it to `Todo`.
 
 ## Rules
 
-1. Only the orchestrator writes `status:` and claims, and only on `main`. There is one orchestrator per project.
-2. Implementers and reviewers work only on the task they were given.
-3. **Contracts:** contracts marked `PENDING` can be completed during setup. Contracts marked `ACCEPTED` change only through a `PRJ-CONTRACT-<NNN>` task, approved by a human, with an entry in `coordination/decisions.md`.
-4. **Criteria and tests** are not edited to make a task pass. If a criterion is wrong, report it in the pull request.
-5. **Scope creep:** new work becomes a new task file and a `BACKLOG.md` entry. The current task is not expanded.
-6. **Verification:** a feature is done only after an end-to-end check (a test that exercises the real flow, or real use). A unit test alone is not enough when the feature crosses layers.
-7. **Human intervention** only for: `blocked` tasks, contract changes, and a reclassification the orchestrator cannot resolve.
+1. Only the orchestrator writes status, labels, verdict markers, and merges.
+2. Workers push only to their own branch. Nothing reaches `main` except through the merge gate. A hook enforces this (planned).
+3. Accepted contracts change only through a `CONTRACT` task approved by a human, recorded in `planning/coordination/decisions.md`.
+4. Acceptance criteria are never edited to make a task pass. If one is wrong, say so in the pull request.
+5. Scope creep becomes a new issue, created as `Proposed`. The current task is not expanded.
+6. A feature is done only after an end-to-end check, not only a unit test.
+7. Humans intervene only for: `Blocked` tasks, path-rule pull requests, contract changes, approving `Proposed` tasks, and a fix that fails twice.
 
-## If you are a subagent (implementer or reviewer)
+## If you are a subagent
 
-- Work only on the task you were given. Do not claim tasks, do not change `status:` on `main`, and do not push to `main`.
-- If a criticality question has a **yes** answer, stop and report it. Do not continue at your level.
-- Your report must include: what changed, tests run and their result, the pull request link, and any impact on other tasks.
+- Work only on the task you were given. Do not claim tasks, do not change status or labels, do not push to `main`.
+- If a criticality question answers **yes**, stop and report it.
+- Your report includes: what changed, the tests you ran and their result, the pull request link, and anything another task must know.
 - Pull request descriptions end with `🤖 Generated with [Claude Code](https://claude.com/claude-code)`.
-- Commit messages end with `Co-Authored-By: Claude <noreply@anthropic.com>`.
+- Commit messages end with `Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>`.

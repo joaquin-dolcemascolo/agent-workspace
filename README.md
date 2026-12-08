@@ -14,7 +14,7 @@ Each project is a monorepo: application code, planning, and the rules that agent
 ├── planning/                     # Source of truth: tasks, contracts, backlog, decisions, metrics
 │   ├── README.md
 │   ├── BACKLOG.md                # Index of tasks, status and dependencies
-│   ├── CONTRACTS.md              # Cross-cutting decisions (APIs, data models, states, roles)
+│   ├── contracts/                # Cross-cutting decisions, one file per area (+ README index)
 │   ├── DEPENDENCIES.md
 │   ├── GLOSSARY.md
 │   ├── DEV_ENV.md                # How to run the project locally
@@ -41,7 +41,7 @@ Alternative without the script: on GitHub, click "Use this template", then repla
 
 ## Using it
 
-1. Fill in `planning/CONTRACTS.md`, `GLOSSARY.md` and `DEV_ENV.md`.
+1. Fill in `planning/contracts/`, `GLOSSARY.md` and `DEV_ENV.md`.
 2. Create the first tasks in `planning/tasks/` from `planning/templates/task.md`, and list them in `planning/BACKLOG.md`.
 3. Start the orchestrator with the command in `planning/kickoff/orchestrator.md`.
 4. The orchestrator classifies tasks, dispatches subagents in isolated worktrees, reviews, and merges. Humans intervene only in the cases listed in `AGENTS.md`.
