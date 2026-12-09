@@ -169,7 +169,7 @@ try {
 
     $contractChanges = git log --format=%H "$verdictSha..origin/main" -- planning/contracts/
     if ($contractChanges) {
-        if ($updated) { git push origin "HEAD:refs/heads/$branch" | Out-Null }
+        if ($updated) { Invoke-Git push origin "HEAD:refs/heads/$branch" }
         Stop-Gate 3 'planning/contracts/ changed on main after the approved commit: the updated head needs a new review'
     }
 
@@ -181,7 +181,7 @@ try {
         if ($LASTEXITCODE -ne 0) { Stop-Gate 2 "$openApiFile is stale: regenerate and commit it" }
     }
 
-    if ($updated) { git push origin "HEAD:refs/heads/$branch" | Out-Null }
+    if ($updated) { Invoke-Git push origin "HEAD:refs/heads/$branch" }
     $finalHead = (git rev-parse HEAD).Trim()
 } finally {
     Pop-Location

@@ -8,7 +8,7 @@ _(commands to install dependencies and start each application)_
 
 ## Tests
 
-The single command that runs the whole test suite. It must exit non-zero on failure. The merge gate runs it, and no merge is possible without it.
+The single command that runs the whole test suite. It must exit non-zero on failure. The merge gate runs it, and no merge is possible without it. The test runner must ignore `.claude/worktrees/`, where agent worktrees live; otherwise it also runs their copies of the tests.
 
 ```
 <test command>

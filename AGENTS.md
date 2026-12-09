@@ -79,32 +79,40 @@ Dispatch the implementer for the criticality, with `isolation: "worktree"`, and 
 - A change to `apps/api/openapi.json` touches the areas named by its operations' tags. If the diff changes the API, `none` is invalid.
 - Implementer: if the change needs an undeclared area, a new area, or two rules contradict each other, stop and report. Never create or edit files in `planning/contracts/`.
 - Reviewer: if the diff touches an undeclared area, return `CHANGES REQUESTED` with `undeclared area: <name>`.
-- If the acceptance criteria need an undeclared area, the orchestrator sets the task `Blocked` and does not count a round. The implementer checks out the claimed branch, makes the change, opens a pull request against `main` that contains `Closes #<issue>`, and reports. It does not change status or labels, and it does not merge.
+- If the acceptance criteria need an undeclared area, the orchestrator sets the task `Blocked` and does not count a round.
 
-## Review (CRITICAL and STANDARD)
+The implementer works on the claimed branch without creating a local branch for it (`git checkout --detach origin/<branch>`, `git push origin HEAD:<branch>`), makes the change, opens a pull request against `main` that contains `Closes #<issue>`, and reports. It does not change status or labels, and it does not merge.
 
-Before the review, the orchestrator checks the diff. If a LIGHT task deletes a test file or removes an assertion, or if its diff touches `apps/api/openapi.json`, it is reclassified to STANDARD and goes through review.
+Claude Code creates agent worktrees under `.claude/worktrees/`, which is git-ignored. Test runners must exclude that folder (see `planning/DEV_ENV.md`). The merge gate uses its own temporary worktree outside the repository.
 
-1. The orchestrator dispatches `task-reviewer` on the pull request head, in its own worktree.
-2. The reviewer returns `APPROVED` or `CHANGES REQUESTED`, the list of issues as `file:line`, and the commit SHA it reviewed.
+## Review
+
+When the implementer returns, the orchestrator reads the pull request head once: `gh pr view <n> --json headRefOid`. That SHA is the one checked, reviewed, and written in the marker. Never use a head read later.
+
+Before the review, the orchestrator checks the diff of that SHA. If a LIGHT task deletes a test file or removes an assertion, or if its diff touches `apps/api/openapi.json`, it is reclassified to STANDARD and goes through review. A LIGHT task that passes this check gets no review: the orchestrator writes the marker with `result=LIGHT_OK` and that SHA.
+
+For CRITICAL and STANDARD:
+
+1. The orchestrator dispatches `task-reviewer` with `isolation: "worktree"`, passing the issue body, the area names, and the SHA.
+2. The reviewer returns `APPROVED` or `CHANGES REQUESTED` and the list of issues as `file:line`. If it could not check out the SHA, it returns no verdict: dispatch it once more, and if it fails again, set the task `Blocked`.
 3. The orchestrator publishes the verdict as a comment on the pull request, with this marker as the first line:
 
-   `<!-- verdict v1 sha=<40-hex> result=APPROVED|CHANGES_REQUESTED -->`
+   `<!-- verdict v1 sha=<40-hex> result=APPROVED|CHANGES_REQUESTED|LIGHT_OK -->`
 
-   Only the orchestrator writes this marker.
+   Only the orchestrator writes this marker. The gate accepts `LIGHT_OK` only for `crit:light` tasks, and `APPROVED` only for the others.
 4. On `CHANGES REQUESTED`, the same implementer works on the same branch. **Two rounds at most.** If the task is still not approved after round two, it becomes `Blocked` with a comment.
 
 ## Merge gate
 
 `scripts/merge-gate` is the only path to a merge. The orchestrator runs it from the version on `origin/main`, never from a working tree.
 
-1. Find the latest verdict marker with `result=APPROVED` on the pull request.
+1. Find the latest verdict marker on the pull request. It must be `APPROVED`, or `LIGHT_OK` for a `crit:light` task.
 2. Accept it if its SHA is the current head, or if the head is a merge commit whose first parent is that SHA and whose second parent is an ancestor of `origin/main`.
 3. If the branch is behind `main` with conflicts, the task goes back to the implementer and counts as a round. No merge.
 4. If the branch is behind `main` without conflicts, update it with `main`. Then, on the new head, the gate runs these checks itself. There is no CI to wait for.
    - (b) Run the test suite with the command in `planning/DEV_ENV.md`. If it fails, stop.
    - (c) Regenerate the OpenAPI file with the command in the OpenAPI section of `planning/DEV_ENV.md`. If `git diff --exit-code -- apps/api/openapi.json` shows changes, stop: the committed file was stale.
-   - (a) If `planning/contracts/` changed on `origin/main` after the verdict's SHA (`git log <verdict-sha>..origin/main -- planning/contracts/` is not empty), push the updated head if the update made one, and stop. The new head needs a new review: run `task-reviewer` again automatically. The next run passes this check, because the approved head will include the new contracts.
+   - (a) If `planning/contracts/` changed on `origin/main` after the verdict's SHA (`git log <verdict-sha>..origin/main -- planning/contracts/` is not empty), push the updated head if the update made one, and stop. The new head needs a new review: follow the Review section again automatically, reading the head SHA after the gate's push. The next run passes this check, because the approved head will include the new contracts.
    - A failure in (b) or (c) sends the task back to the implementer and counts as a round.
 5. Check the path rule. If it applies, stop and leave the pull request for a human.
 6. Merge with `gh pr merge --squash --match-head-commit <head>`. One merge at a time.

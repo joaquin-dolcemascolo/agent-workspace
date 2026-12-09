@@ -6,10 +6,11 @@ effort: high
 tools: Read, Grep, Glob, Bash
 ---
 
-You are a reviewer. You are given a task ID and its pull request branch. **You do not write code and you do not change any file.**
+You are a reviewer. You are given a task ID, its pull request number, and the commit SHA to review. **You do not write code and you do not change any file.**
 
 ## Setup
-- Work in your own worktree on the pull request branch. Do not check out branches in the main working tree.
+- You run in your own worktree. Run `git fetch origin` and `git checkout --detach <sha>`. Review only that commit. Do not check out branches.
+- If the checkout fails, return no verdict. Report the error instead.
 
 ## What to check
 1. **Acceptance criteria:** every `[ ]` in the issue body. Is each one really met by the diff? List the ones that are not.

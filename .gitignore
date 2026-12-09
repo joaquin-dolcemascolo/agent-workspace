@@ -6,6 +6,7 @@ Thumbs.db
 
 # Local Claude Code settings (not shared)
 .claude/settings.local.json
+.claude/worktrees/
 
 # Common dependencies and build output (adjust per project)
 node_modules/

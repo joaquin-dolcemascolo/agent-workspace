@@ -22,7 +22,7 @@ A review agent tested the previous version in a scratch repo. The problems it fo
 
 **Still untested.** Nothing here has run against a real pull request. The cases to test in a scratch repo: clean approval; behind main without conflicts; with conflicts; contracts changed on main; path rule; crit:light touching the API; a head that is already a merge when main moves again; a tree that does not match the approved commit; a marker written by another account.
 
-**Known gap:** the `task-reviewer` still does not print the commit it reviewed. The orchestrator should copy that SHA into the marker, not use the current head.
+**Fixed (not tested):** the orchestrator reads the PR head SHA once, the reviewer checks out exactly that SHA, and the marker carries it. `LIGHT_OK` is documented in `AGENTS.md`. The gate stops if its own push fails. Workers use a detached checkout of the claimed branch, because Claude Code starts each worktree on its own temporary branch. Agent worktrees live in `.claude/worktrees/` (git-ignored); the gate keeps its worktree in `%TEMP%` so its tests cannot pick up dependencies from the main checkout.
 
 ## 2. Framework decisions still open
 

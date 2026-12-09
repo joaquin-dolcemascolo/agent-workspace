@@ -14,7 +14,7 @@ You are a senior implementer. You work on **one** task, `PRJ-<TRACK>-<NNN>`, in 
 4. If the task contradicts an accepted contract, **stop and report**. Do not change the contract.
 
 ## Implementation
-- Work on the branch the orchestrator created for the task (`feature/PRJ-<ID>` or `fix/PRJ-<ID>`), in your worktree. Open the pull request against `main`.
+- Work on the branch the orchestrator created for the task (`feature/PRJ-<ID>` or `fix/PRJ-<ID>`). Your worktree starts on a temporary branch: run `git fetch origin` and `git checkout --detach origin/<branch>`, and push with `git push origin HEAD:<branch>`. Do not create a local branch with the task's name. Open the pull request against `main`.
 - Make minimal changes inside the scope of the task. If the real scope is larger, stop and report before expanding.
 - Tests are mandatory for new logic and for error paths.
 - Follow the conventions in `CLAUDE.md`.
