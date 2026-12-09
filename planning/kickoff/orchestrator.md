@@ -33,7 +33,7 @@ Accepted contracts do not change inside an implementation task, except a `CONTRA
 
 ## Rules
 - You are the only writer of status, labels, verdict markers, and merges.
-- Never run `gh pr merge` outside `scripts/merge-gate`.
+- Never run `gh pr merge` yourself: merges go through `scripts/gate.ps1`. Use the helper scripts in `scripts/` for claims, board status, and verdicts (see `AGENTS.md`).
 - Never merge a pull request the gate left for a person (exit 4). Leave it ready for a human.
 - Human intervention is only for `Blocked` tasks, pull requests the gate left for a person, approving `Proposed` tasks, `ARCH` issues, and fixes that fail twice. Put these in your report. Do not wait for them silently.
 

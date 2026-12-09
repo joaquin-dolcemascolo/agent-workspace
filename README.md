@@ -21,7 +21,8 @@ Each project is a monorepo: application code, planning, and the rules that agent
 │   ├── coordination/decisions.md # Log of accepted contract changes
 │   ├── templates/task.md         # Issue body template
 │   └── kickoff/                  # Prompts and launch commands: architect.md, orchestrator.md
-├── scripts/merge-gate.ps1        # The only path to a merge (checks, contracts, path rule tiers)
+├── .claude/settings.json         # Shared permissions: helper scripts, git and gh subcommands
+├── scripts/                      # gate.ps1 + merge-gate.ps1 (the only path to a merge), claim, set-status, post-verdict, run-tests
 └── apps/                         # Application code (backend, web, mobile, ...)
 ```
 
@@ -33,7 +34,7 @@ Requirements: `git`, GitHub CLI (`gh`) authenticated, and this repository publis
 .\scripts\new-project.ps1 -Name my-app -Prefix MYA -Owner <github-user>
 ```
 
-The script creates a private repository from this template, replaces the `PRJ` placeholder with your prefix, removes itself, and pushes an initial commit.
+The script creates a private repository from this template, replaces the `PRJ` placeholder with your prefix, removes itself, pushes an initial commit, creates the `crit:*` labels, and creates the project board with its six Status options, linked to the repository.
 
 Alternative without the script: on GitHub, click "Use this template", then replace `PRJ` in the files yourself.
 

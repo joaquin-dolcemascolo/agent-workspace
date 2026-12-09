@@ -43,7 +43,7 @@ planning/
 | Quality | `QA` | Testing, technical debt |
 | Docs | `DOCS` | Documentation |
 
-Keep the tracks the project uses and remove the rest. The track goes in the issue title, for example `[BE] Create order endpoint`.
+Keep the tracks the project uses and remove the rest. A project may add its own track (for example `CLI`); the architect adds it to this table in the skeleton. The track goes in the issue title, for example `[BE] Create order endpoint`.
 
 ## Definition of done
 

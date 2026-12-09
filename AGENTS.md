@@ -44,7 +44,7 @@ Answer these four questions in order. The first **yes** makes the task CRITICAL.
 
 1. Does it change a contract, a shared DTO, an endpoint shape, or state/role names?
 2. Does it touch authentication, authorization, security configuration (CORS, CSRF, secrets), personal data, CI, build and test configuration, or a dependency (`package.json`, lockfiles)?
-3. Does it touch a state machine, migrations, or existing data?
+3. Does it touch a state machine, migrations, or existing data (changing or deleting records that already exist; only adding new records does not count)?
 4. Is it P0, and does another task consume its output through a contract or data?
 
 If all answers are **no**: STANDARD for P0/P1 work, LIGHT for P2 work, docs, renames, dead-code removal, and non-security config. If in doubt, go up one level.
@@ -64,23 +64,21 @@ If all answers are **no**: STANDARD for P0/P1 work, LIGHT for P2 work, docs, ren
 
 ## Claim
 
-After picking a task, the orchestrator creates its branch through the API:
+After picking a task, the orchestrator claims it with the helper script (add `-Fix` for a fix task):
 
 ```
-gh api repos/{owner}/{repo}/git/refs -f ref=refs/heads/feature/PRJ-<issue> -f sha=<main sha>
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/claim.ps1 -Issue <issue> -Session <session id>
 ```
 
-- Use `fix/` instead of `feature/` for fix tasks.
-- If the API answers 422, check whether the branch exists: `gh api repos/{owner}/{repo}/branches/<branch>`. If it exists, the task is taken: skip it. If it does not, the error is something else (for example, an invalid name): stop and report it.
-- If it succeeds, set the status to `In progress` and comment on the issue. The first line of the comment is `<!-- claim v1 branch=<branch> body-sha256=<hash> -->`, followed by the session ID. The hash is the SHA-256 of the issue body, so the gate can tell if the approved text changed later:
+The script creates the branch `feature/PRJ-<issue>` (or `fix/PRJ-<issue>`) from `main` through the API. Creating a ref is atomic, so this works even with more than one session. Then it comments on the issue with `<!-- claim v1 branch=<branch> body-sha256=<hash> -->` and the session ID (the hash of the issue body lets the gate tell if the approved text changed later), and sets the status to `In progress`.
 
-  ```powershell
-  [Console]::OutputEncoding = [Text.Encoding]::UTF8
-  $body = (gh issue view <issue> --json body | ConvertFrom-Json).body
-  ([BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($body))) -replace '-', '').ToLower()
-  ```
+- Exit 0: claimed. Exit 10: the branch already exists, the task is taken: skip it. Exit 1: any other error: stop and report it.
 
-The branch exists only once a task is claimed. Creating a ref is atomic, so this works even with more than one session.
+## Helper scripts and permissions
+
+Board status, verdicts, claims, tests, and the gate go through scripts in `scripts/`, run as `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/<name>.ps1 ...`: `claim.ps1`, `set-status.ps1 -Issue <n> -Status "<name>"`, `post-verdict.ps1 -Pr <n> -Sha <sha> -Result <result>`, `run-tests.ps1`, and `gate.ps1 -Pr <n> -Issue <n>`. Use them instead of writing the same steps by hand.
+
+`.claude/settings.json` allows these scripts, the `git` and `gh` subcommands agents need, and file edits. It asks before `gh api`, `gh pr merge`, and edits to `scripts/` or `.claude/`, and denies the usual forms of pushing to `main` or force-pushing. In a non-interactive run (`claude -p`) an ask is denied. These rules are a brake, not a security boundary: one account runs everything. The architect adds the stack's commands (for example `node`, `npm`) to the allow list in the skeleton.
 
 ## Dispatch
 
@@ -115,7 +113,7 @@ For CRITICAL and STANDARD:
 
 1. The orchestrator dispatches `task-reviewer` with `isolation: "worktree"`, passing the issue body, the area names, the pull request number, and the SHA. For a STANDARD task it sets `effort: "medium"` on the dispatch; a CRITICAL task keeps the reviewer's default (high).
 2. The reviewer returns `APPROVED` or `CHANGES REQUESTED` and the list of issues as `file:line`. If it could not check out the SHA, it returns no verdict: dispatch it once more, and if it fails again, set the task `Blocked`.
-3. The orchestrator publishes the verdict as a comment on the pull request, with this marker as the first line:
+3. The orchestrator publishes the verdict with `scripts/post-verdict.ps1` (the reviewer's list goes in `-NotesFile`). The comment starts with this marker:
 
    `<!-- verdict v1 sha=<40-hex> result=APPROVED|CHANGES_REQUESTED|LIGHT_OK -->`
 
@@ -126,7 +124,7 @@ For CRITICAL and STANDARD:
 
 ## Merge gate
 
-`scripts/merge-gate` is the only path to a merge. The orchestrator runs it from the version on `origin/main`, never from a working tree.
+`scripts/merge-gate.ps1` is the only path to a merge. The orchestrator runs it through `scripts/gate.ps1 -Pr <n> -Issue <n>`, which refuses to start if the launcher differs from `origin/main`, and runs the gate copied from `origin/main`, never from a working tree. After the merge, the gate deletes the branch.
 
 1. Find the latest verdict marker on the pull request. It must be `APPROVED`, or `LIGHT_OK` for a `crit:light` task.
 2. Before running any code from the pull request, check the diff against `origin/main`:
@@ -143,7 +141,7 @@ For CRITICAL and STANDARD:
 
 ## After merge
 
-- Set the status to `Done`. The `Closes #N` reference closes the issue.
+- Set the status to `Done` (`scripts/set-status.ps1`). GitHub closes the issue through the `Closes #N` reference; nobody closes it by hand.
 - If `planning/DEV_ENV.md` defines a smoke URL, check the production `/version` endpoint until it reports the merged SHA, then run the smoke test.
 - If the smoke test fails: freeze merges by opening an issue titled `Freeze` (the gate refuses to merge while one is open; a person closes it to unfreeze), create a CRITICAL `fix/` task with the failure output, and notify the human. **There is no automatic revert.**
 
@@ -192,7 +190,7 @@ An agent that finds an architecture problem creates an issue with track `ARCH`, 
 3. Accepted contracts change only through a `CONTRACT` task (see "CONTRACT tasks"), recorded in `planning/coordination/decisions.md`. The only other way in is the bootstrap skeleton.
 4. Acceptance criteria are never edited to make a task pass. If one is wrong, say so in the pull request.
 5. Scope creep becomes a new issue, created as `Proposed`. The current task is not expanded.
-6. A feature is done only after an end-to-end check, not only a unit test. `CONTRACT` tasks are exempt.
+6. A feature is done only after an end-to-end check, not only a unit test. An automated end-to-end test that runs the real entry point of the app counts; the reviewer checks that it exists and passes. `CONTRACT` tasks are exempt.
 7. Humans intervene only for: `Blocked` tasks, tier 1 pull requests (and tier 2 ones the gate sends back to a person), approving `Proposed` tasks (including the text of `CONTRACT` tasks), `ARCH` issues and architect sessions, and a fix that fails twice.
 
 ## If you are a subagent

@@ -1,7 +1,6 @@
-# merge-gate.ps1 - the only path to a merge. Run it from a copy of origin/main:
-#   git fetch origin
-#   git show origin/main:scripts/merge-gate.ps1 > $env:TEMP\merge-gate.ps1
-#   powershell -NoProfile -ExecutionPolicy Bypass -File $env:TEMP\merge-gate.ps1 -Pr <number> -Issue <number>
+# merge-gate.ps1 - the only path to a merge. Do not run this file directly: run the launcher,
+# which copies this file from origin/main and runs the copy:
+#   powershell -NoProfile -ExecutionPolicy Bypass -File scripts/gate.ps1 -Pr <number> -Issue <number>
 #
 # Exit codes:
 #   0  merged
@@ -316,7 +315,7 @@ for ($attempt = 1; $attempt -le 30; $attempt++) {
     if ($state.mergeable -eq 'CONFLICTING') { Stop-Gate 2 'GitHub reports conflicts with main: send the task back to the implementer' }
     Start-Sleep -Seconds 2
 }
-gh pr merge $Pr --squash --match-head-commit $finalHead
+gh pr merge $Pr --squash --delete-branch --match-head-commit $finalHead
 if ($LASTEXITCODE -ne 0) { Stop-Gate 1 'gh pr merge failed' }
 Write-Host "merge-gate: merged PR $Pr"
 exit 0

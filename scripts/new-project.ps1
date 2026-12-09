@@ -52,8 +52,28 @@ try {
         git push -u origin HEAD
         if ($LASTEXITCODE -ne 0) { throw 'git push failed.' }
     }
+
+    # 6. Criticality labels
+    foreach ($label in 'crit:light', 'crit:standard', 'crit:critical') { gh label create $label --force | Out-Null }
+
+    # 7. Project board with the protocol's Status options, linked to the repository
+    $project = gh project create --owner $Owner --title $Name --format json | ConvertFrom-Json
+    if (-not $project.id) { throw 'gh project create failed.' }
+    gh project link $project.number --owner $Owner --repo "$Owner/$Name" | Out-Null
+    $statusField = (gh project field-list $project.number --owner $Owner --format json | ConvertFrom-Json).fields | Where-Object { $_.name -eq 'Status' }
+    $options = (@('Proposed', 'Todo', 'In progress', 'In review', 'Blocked', 'Done') | ForEach-Object { "{name: `"$_`", color: GRAY, description: `"`"}" }) -join ', '
+    $mutation = "mutation { updateProjectV2Field(input: {fieldId: `"$($statusField.id)`", singleSelectOptions: [$options]}) { projectV2Field { ... on ProjectV2SingleSelectField { id } } } }"
+    # Windows PowerShell 5.1 strips embedded quotes from native arguments, so the query goes through a file.
+    $queryFile = Join-Path $env:TEMP ('status-options-' + [guid]::NewGuid().ToString('N') + '.graphql')
+    [System.IO.File]::WriteAllText($queryFile, $mutation, $utf8)
+    gh api graphql -F "query=@$queryFile" | Out-Null
+    $graphqlExit = $LASTEXITCODE
+    Remove-Item -LiteralPath $queryFile -Force
+    if ($graphqlExit -ne 0) { throw 'Setting the Status options failed.' }
 } finally {
     Pop-Location
 }
 
 Write-Host "Project created at $target"
+Write-Host "Board: $($project.url)"
+Write-Host 'Manual step: on the board, open Workflows and turn off "Item closed" (web UI only).'
