@@ -19,6 +19,7 @@ You are a reviewer. You are given the issue body, the contract area names, the p
 4. **Tests:** are there tests for new logic and error paths? Run the test suite and report the result.
 5. **Impact:** does the pull request body have an `## Impact` section, and does it describe every effect on data or interfaces used by another task?
 6. **Obvious regressions:** build, lint, broken imports.
+7. **Architecture:** the diff does not contradict `planning/ARCHITECTURE.md` (for example, a new framework or data store it does not list) and does not edit it. If the issue has an `Architecture:` line, the diff follows that decision.
 
 ## CONTRACT tasks
 

@@ -5,6 +5,7 @@ Planning lives in GitHub, not in files. This folder holds only the stable contex
 ```
 planning/
 ├── README.md             # This file
+├── ARCHITECTURE.md       # Technology and structure decisions, written by the architect
 ├── contracts/            # Cross-cutting decisions, one file per area (+ README index)
 ├── GLOSSARY.md           # Domain vocabulary
 ├── DEV_ENV.md            # Local environment, smoke URL, and tests command
@@ -12,7 +13,9 @@ planning/
 ├── templates/task.md     # Issue body template
 ├── coordination/
 │   └── decisions.md      # Log of accepted contract changes (append only)
-└── kickoff/orchestrator.md
+└── kickoff/
+    ├── architect.md      # Architect: bootstrap and architecture changes
+    └── orchestrator.md   # Orchestrator: day-to-day task flow
 ```
 
 ## Where things live
@@ -23,6 +26,7 @@ planning/
 | Status | Status field of the project board |
 | Criticality | `crit:*` label on the issue |
 | Dependencies | `Depends on: #N` in the issue body |
+| Architecture | `planning/ARCHITECTURE.md` (current decisions and history) |
 | Verdicts | Comments on the pull request, written by the orchestrator |
 | Code | Branches `feature/PRJ-<issue>` and `fix/PRJ-<issue>`, merged to `main` |
 
@@ -31,6 +35,7 @@ planning/
 | Track | Prefix | Covers |
 |---|---|---|
 | Contract | `CONTRACT` | Blocking cross-cutting definitions. Done first. |
+| Architecture | `ARCH` | A problem with an architecture decision. Never dispatched: handled in an architect session. |
 | Backend | `BE` | Server logic and API |
 | Frontend | `FE` | Web interface |
 | Mobile | `MOB` | Mobile application |

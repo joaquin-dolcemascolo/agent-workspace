@@ -1,6 +1,6 @@
 # Decision log
 
-Append-only. One entry per approved `CONTRACT` change: date, task, decision, and the person who approved it. The person who approves it writes the entry.
+Append-only. One entry per approved `CONTRACT` change, plus one for the initial contracts of the bootstrap skeleton: date, task or pull request, decision, and the person who approved it. The entry is part of the pull request the person merges.
 
 ---
 

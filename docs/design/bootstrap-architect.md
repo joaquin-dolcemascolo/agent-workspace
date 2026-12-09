@@ -1,6 +1,6 @@
 # Design proposal: starting a new project with an architect
 
-Status: **proposal**, not applied. Nothing in this file is part of the template yet. Decisions marked **(owner)** need the owner; the rest have a default that a sparring review agreed with.
+Status: **applied** (2026-12-08), with these changes from the text below: the architect has two modes (bootstrap and change) in `planning/kickoff/architect.md`; `planning/ARCHITECTURE.md` uses "Current decisions" (IDs A1…), "Pending" and "History"; first contracts follow option A limited to the areas the first issues need; Rule 2 in `AGENTS.md` now says agents never merge and people may (no special "exception"); agents propose changes with `ARCH` issues, which the orchestrator never dispatches. This file is kept as the record of the reasoning.
 
 ## Problem
 

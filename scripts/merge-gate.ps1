@@ -22,7 +22,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $pathRulePatterns = @(
     'AGENTS.md', 'CLAUDE.md', '.claude/*', 'planning/kickoff/*', 'planning/contracts/*',
-    'planning/DEV_ENV.md', 'planning/coordination/*', 'scripts/*', '.github/*',
+    'planning/DEV_ENV.md', 'planning/ARCHITECTURE.md', 'planning/coordination/*', 'scripts/*', '.github/*',
     '.gitattributes', '.npmrc', '.babelrc*', 'setup.cfg', 'tox.ini', 'conftest.py',
     'Makefile', 'Dockerfile*', 'docker-compose*', '*.config.*', 'tsconfig*.json', 'pytest.ini',
     'package.json', 'package-lock.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', 'yarn.lock', 'bun.lock*',

@@ -4,12 +4,13 @@ Status lives in the project board's Status field. Criticality lives in a crit:* 
 Remove this comment block when you copy the template.
 -->
 
-**Track:** BE | FE | MOB | CONTRACT | INFRA | QA | DOCS
+**Track:** BE | FE | MOB | CONTRACT | ARCH | INFRA | QA | DOCS
 **Type:** feature | bug | debt | decision | chore
 **Priority:** P0 | P1 | P2
 **Estimate:** S | M | L | XL
 **Depends on:** #<issue>, #<issue>  (or "none")
 **Contracts:** <area>, <area>  (area names from planning/contracts/README.md, or "none")
+**Architecture:** A<n> (PR #<number>)  (only for tasks that carry out an architecture decision; otherwise remove the line)
 
 ## Context
 Why this task exists. Current state of the code (concrete file paths), what is mocked or broken.

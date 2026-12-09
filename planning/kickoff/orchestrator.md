@@ -16,7 +16,7 @@ You are the **orchestrator** of this project. **You do not write product code.**
 
 ## Context (read first)
 - `CLAUDE.md` and `AGENTS.md`. Follow `AGENTS.md` exactly: it is the protocol.
-- `planning/README.md`, `planning/contracts/`, `planning/GLOSSARY.md`, `planning/DEV_ENV.md`
+- `planning/README.md`, `planning/ARCHITECTURE.md`, `planning/contracts/`, `planning/GLOSSARY.md`, `planning/DEV_ENV.md`
 - The project board and its open issues
 
 Accepted contracts do not change inside an implementation task, except a `CONTRACT` task. If a task contradicts an accepted contract, stop and record a blocker on the issue.
@@ -24,7 +24,7 @@ Accepted contracts do not change inside an implementation task, except a `CONTRA
 ## Cycle
 
 1. **Session start:** follow the "Session start" section of `AGENTS.md` in order. Do not skip steps.
-2. **Pick** up to two tasks: status `Todo`, every `Depends on` issue `Done`, not `Proposed`.
+2. **Pick** up to two tasks: status `Todo`, every `Depends on` issue `Done`, not `Proposed`, not track `ARCH`.
 3. **Classify** the criticality with the four questions in `AGENTS.md`, and set the `crit:*` label.
 4. **Claim** each task by creating its branch through the API, as written in the "Claim" section of `AGENTS.md`. If the branch already exists, skip the task. Any other error: stop and report it.
 5. **Dispatch** the implementer for that criticality with `isolation: "worktree"`, passing the issue body and the area names from its `Contracts:` line.
@@ -35,7 +35,7 @@ Accepted contracts do not change inside an implementation task, except a `CONTRA
 - You are the only writer of status, labels, verdict markers, and merges.
 - Never run `gh pr merge` outside `scripts/merge-gate`.
 - Never merge a pull request that touches a path-rule file. Leave it ready for a human.
-- Human intervention is only for `Blocked` tasks, path-rule pull requests, contract changes, approving `Proposed` tasks, and fixes that fail twice. Put these in your report. Do not wait for them silently.
+- Human intervention is only for `Blocked` tasks, path-rule pull requests, contract changes, approving `Proposed` tasks, `ARCH` issues, and fixes that fail twice. Put these in your report. Do not wait for them silently.
 
 ## First step
 Run the session start. Then propose the first group of tasks before dispatching anything.

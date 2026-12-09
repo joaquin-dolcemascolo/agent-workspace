@@ -8,6 +8,7 @@ Branching is trunk-based: `main` is the only long-lived branch. Versions are mar
 
 | Role | Does | Runs as |
 |---|---|---|
+| Architect | Decides the stack with the owner, keeps `planning/ARCHITECTURE.md`, builds the bootstrap skeleton, writes migration issues. Never merges, never dispatches workers. | Owner's session: `claude --model claude-opus-5-5 --effort high` (see `planning/kickoff/architect.md`) |
 | Orchestrator | Reconciles state, claims tasks, classifies criticality, dispatches, publishes verdicts, merges. **Never writes product code.** | Main session: `claude --model claude-opus-5-5 --effort medium` |
 | `critical-worker` | Contracts, auth, state machines, migrations, security, build and test config, P0 tasks that block others | Subagent |
 | `standard-worker` | P0/P1 features and normal chores | Subagent |
@@ -48,7 +49,7 @@ Answer these four questions in order. The first **yes** makes the task CRITICAL.
 
 If all answers are **no**: STANDARD for P0/P1 work, LIGHT for P2 work, docs, renames, dead-code removal, and non-security config. If in doubt, go up one level.
 
-**Path rule (overrides everything):** a pull request that changes any of these paths is never merged automatically. It is left ready for a human: `AGENTS.md`, `CLAUDE.md`, `.claude/**`, `planning/kickoff/**`, `planning/contracts/**`, `planning/coordination/**`, `planning/DEV_ENV.md`, `scripts/**`, `.github/**`, any test or build configuration file, and any package manifest or lockfile (`package.json`, `package-lock.json`, `pom.xml`, `build.gradle*`, `requirements*.txt`, `pyproject.toml`, `go.mod`, `go.sum`, `Cargo.toml`, `Cargo.lock`, `*.csproj`, and similar). Adding or changing a dependency is always a human decision.
+**Path rule (overrides everything):** a pull request that changes any of these paths is never merged automatically. It is left ready for a human: `AGENTS.md`, `CLAUDE.md`, `.claude/**`, `planning/kickoff/**`, `planning/contracts/**`, `planning/coordination/**`, `planning/DEV_ENV.md`, `planning/ARCHITECTURE.md`, `scripts/**`, `.github/**`, any test or build configuration file, and any package manifest or lockfile (`package.json`, `package-lock.json`, `pom.xml`, `build.gradle*`, `requirements*.txt`, `pyproject.toml`, `go.mod`, `go.sum`, `Cargo.toml`, `Cargo.lock`, `*.csproj`, and similar). Adding or changing a dependency is always a human decision.
 
 **Reclassification:** an implementer that finds a **yes** while working stops and reports it. The orchestrator reclassifies the task.
 
@@ -157,26 +158,32 @@ A task is orphaned when its branch exists, there is no pull request, and its las
 ## Session start
 
 1. Check `gh auth status`: the expected account, and the scopes `repo` and `project`. If anything differs, stop.
-2. Read `CLAUDE.md`, `planning/README.md`, `planning/contracts/`, and `planning/DEV_ENV.md`.
-3. Run the tests on `main`. If they fail, follow "Failing main" and dispatch nothing else.
+2. Read `CLAUDE.md`, `planning/README.md`, `planning/ARCHITECTURE.md`, `planning/contracts/`, and `planning/DEV_ENV.md`.
+3. Run the tests on `main`. If the Tests section of `planning/DEV_ENV.md` still holds the placeholder, stop and tell the owner to run the architect in bootstrap mode. If the tests fail, follow "Failing main" and dispatch nothing else.
 4. Resolve the project's field and option IDs by name.
 5. Reconcile the board from the facts (table above).
 6. Release or block orphans.
-7. Pick tasks: status `Todo`, every `Depends on` issue is `Done`, and no `Proposed` tasks.
+7. Pick tasks: status `Todo`, every `Depends on` issue is `Done`, no `Proposed` tasks, and no `ARCH` tasks.
 
 ## Proposed tasks
 
-Agents may create issues, but they always start as `Proposed`. The orchestrator never takes a `Proposed` task. A human moves it to `Todo`.
+Agents may create issues, but they always add them to the board with Status `Proposed` (an issue with an empty Status would be reconciled to `Todo`). The orchestrator never takes a `Proposed` task. A human moves it to `Todo`.
+
+## Architecture
+
+`planning/ARCHITECTURE.md` holds the technology and structure decisions. Only the architect proposes changes to it, in a pull request (`planning/kickoff/architect.md`), in a session the owner runs; the owner's merge accepts it. Workers and the reviewer read it and never edit it: if a task contradicts it, stop and report.
+
+An agent that finds an architecture problem creates an issue with track `ARCH`, as `Proposed`. The orchestrator never dispatches an `ARCH` issue, even in `Todo`: the owner handles it in an architect session, which turns it into a decision and migration issues.
 
 ## Rules
 
-1. Only the orchestrator writes status, labels, verdict markers, and merges.
-2. Workers push only to their own branch. Nothing reaches `main` except through the merge gate. No hook enforces this yet: it relies on the agents' instructions.
-3. Accepted contracts change only through a `CONTRACT` task (see "CONTRACT tasks"), recorded in `planning/coordination/decisions.md`.
+1. Only the orchestrator writes status, labels, verdict markers, and merges. One exception: any agent that creates an issue adds it to the board with Status `Proposed`, never empty.
+2. Agents never merge by hand and never push to `main`; workers push only to their own branch. Code reaches `main` only through the merge gate, or through a pull request a person merges (path-rule pull requests, the bootstrap skeleton, architecture changes). No hook enforces this yet: it relies on the agents' instructions.
+3. Accepted contracts change only through a `CONTRACT` task (see "CONTRACT tasks"), recorded in `planning/coordination/decisions.md`. The only other way in is the bootstrap skeleton, which a person merges.
 4. Acceptance criteria are never edited to make a task pass. If one is wrong, say so in the pull request.
 5. Scope creep becomes a new issue, created as `Proposed`. The current task is not expanded.
 6. A feature is done only after an end-to-end check, not only a unit test. `CONTRACT` tasks are exempt.
-7. Humans intervene only for: `Blocked` tasks, path-rule pull requests, contract changes, approving `Proposed` tasks, and a fix that fails twice.
+7. Humans intervene only for: `Blocked` tasks, path-rule pull requests, contract changes, approving `Proposed` tasks, `ARCH` issues and architect sessions, and a fix that fails twice.
 
 ## If you are a subagent
 

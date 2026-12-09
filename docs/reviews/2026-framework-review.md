@@ -40,6 +40,7 @@ A review agent tested the previous version in a scratch repo. The problems it fo
 Fixed: CI mentions (LIGHT merge row, failing main, `workflow` scope dropped), status location in `README.md`, branch names (`feature/PRJ-<issue>` everywhere), task IDs in the workers, co-author trailer (now the session's own), contract status values (`accepted` only), `apps/api/` in `apps/README.md`, the "planned" hook (now stated as not existing), `planning/DEV_ENV.md` in the path rule list of `AGENTS.md`, `Closes #<issue>` in every worker's pull request, and the gate treating `<placeholder>` commands in `DEV_ENV.md` as not defined.
 
 Still open:
+- The gate asks for a new review when contracts change on `main`, but not when `planning/ARCHITECTURE.md` changes. A pull request approved before an architecture change can still merge. Mitigated by the architect listing affected open work before its pull request.
 - The `workflow` scope was dropped. If a person later adds `.github/workflows/` to `main`, the gate's push that updates a branch with `main` may be rejected (exit 1). Add the scope back if the project gets CI.
 - `new-project.ps1` creates private repos, and branch protection may need a paid plan on private repos. Verify before relying on it.
 

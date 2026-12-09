@@ -13,13 +13,14 @@ Each project is a monorepo: application code, planning, and the rules that agent
 ├── .claude/agents/               # Subagents: critical-worker, standard-worker, light-worker, task-reviewer
 ├── planning/                     # Stable context. Tasks live in GitHub issues, not in files
 │   ├── README.md
+│   ├── ARCHITECTURE.md           # Technology decisions (current + history), written by the architect
 │   ├── contracts/                # Boundary between apps: README index + one file per area
 │   ├── GLOSSARY.md
 │   ├── DEV_ENV.md                # Local setup, tests command, OpenAPI command, smoke URL
 │   ├── METHODOLOGY_VERSION       # Version of agent-workspace this project was created from
 │   ├── coordination/decisions.md # Log of accepted contract changes
 │   ├── templates/task.md         # Issue body template
-│   └── kickoff/orchestrator.md   # Prompt and launch command for the orchestrator
+│   └── kickoff/                  # Prompts and launch commands: architect.md, orchestrator.md
 ├── scripts/merge-gate.ps1        # The only path to a merge (checks, contracts, path rule)
 └── apps/                         # Application code (backend, web, mobile, ...)
 ```
@@ -38,10 +39,10 @@ Alternative without the script: on GitHub, click "Use this template", then repla
 
 ## Using it
 
-1. Fill in `planning/contracts/`, `GLOSSARY.md` and `DEV_ENV.md`. On the project board, open Workflows and turn off "Item closed". This can only be done in the web UI.
-2. Create the first issues from `planning/templates/task.md`, one per task, on the project board.
-3. Start the orchestrator with the command in `planning/kickoff/orchestrator.md`.
-4. The orchestrator classifies tasks, dispatches subagents in isolated worktrees, reviews, and merges. Humans intervene only in the cases listed in `AGENTS.md`.
+1. On the project board, open Workflows and turn off "Item closed". This can only be done in the web UI.
+2. **Bootstrap:** start the architect with `planning/kickoff/architect.md`, in bootstrap mode. Together you decide the stack and write `planning/ARCHITECTURE.md`; the architect opens one pull request with the skeleton (apps, `DEV_ENV.md`, first contracts) and drafts the first issues as `Proposed`. You review and merge the skeleton, and move the first issues to `Todo`.
+3. Start the orchestrator with the command in `planning/kickoff/orchestrator.md`. It classifies tasks, dispatches subagents in isolated worktrees, reviews, and merges. Humans intervene only in the cases listed in `AGENTS.md`.
+4. **Changing the architecture later:** start the architect again, in change mode, and say what should change. It proposes options, updates `planning/ARCHITECTURE.md` in a pull request you merge, and writes the migration as `Proposed` issues.
 
 ## Key conventions
 

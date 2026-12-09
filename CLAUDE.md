@@ -6,8 +6,8 @@
 
 Complete this section when the project starts. Add a rule each time an agent makes the same mistake twice.
 
-- Stack: _(complete)_
-- Run tests: _(complete)_
+- Stack: _(two or three lines, kept up to date by the architect; details and reasons in `planning/ARCHITECTURE.md`)_
+- Run tests: see the Tests section of `planning/DEV_ENV.md`
 - OpenAPI regeneration command: see the OpenAPI section of `planning/DEV_ENV.md`
 - Run the project locally: see `planning/DEV_ENV.md`
 - Contracts for each task are named in its issue. Dispatch rules are in `AGENTS.md`.

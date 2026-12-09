@@ -16,6 +16,7 @@ You are an implementer. You work on **one** task, one GitHub issue, in this repo
    - The task touches authentication, authorization, security configuration, or personal data.
    - The task touches a state machine, migrations, or existing data.
    - The real scope is larger than the task describes.
+   - The task contradicts `planning/ARCHITECTURE.md` (read it if the issue has an `Architecture:` line). Never edit that file.
 
 ## Implementation
 - Work on the branch the orchestrator created for the task (`feature/PRJ-<issue>` or `fix/PRJ-<issue>`). Your worktree starts on a temporary branch: run `git fetch origin` and `git checkout --detach origin/<branch>`, and push with `git push origin HEAD:<branch>`. Do not create a local branch with the task's name. Open the pull request against `main`.
