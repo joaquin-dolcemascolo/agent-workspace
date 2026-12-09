@@ -120,11 +120,17 @@
       "PowerShell(git push * -f*)",
       "PowerShell(git push *+*)",
       "Bash(gh pr edit *--base*)",
-      "Bash(gh pr edit * -B *)",
-      "Bash(git *--upload-pack*)",
+      "Bash(gh pr edit -B*)",
+      "Bash(gh pr edit * -B*)",
+      "Bash(git *--upl*)",
+      "Bash(git push *--e*)",
+      "Bash(git push *--rece*)",
       "PowerShell(gh pr edit *--base*)",
-      "PowerShell(gh pr edit * -B *)",
-      "PowerShell(git *--upload-pack*)"
+      "PowerShell(gh pr edit -B*)",
+      "PowerShell(gh pr edit * -B*)",
+      "PowerShell(git *--upl*)",
+      "PowerShell(git push *--e*)",
+      "PowerShell(git push *--rece*)"
     ]
   }
 }
