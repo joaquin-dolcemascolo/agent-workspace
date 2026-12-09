@@ -25,19 +25,27 @@ try {
 
 Push-Location $target
 try {
-    # 2. Replace the PRJ placeholder and the project name in text files
+    # 2. Commit as the GitHub noreply address, never the machine's global identity
+    $login = gh api user --jq .login
+    $id = gh api user --jq .id
+    if (-not $login -or -not $id) { throw 'Could not read the GitHub user.' }
+    git config user.name $login
+    git config user.email "$id+$login@users.noreply.github.com"
+
+    # 3. Replace the PRJ placeholder and the project name in text files (UTF-8 without BOM)
+    $utf8 = New-Object System.Text.UTF8Encoding $false
     Get-ChildItem -Recurse -File -Force |
         Where-Object { $_.FullName -notmatch '[\\/]\.git[\\/]' -and $_.Extension -in '.md', '.csv', '.ps1' } |
         ForEach-Object {
-            $content = Get-Content -Raw -Encoding UTF8 -Path $_.FullName
+            $content = [System.IO.File]::ReadAllText($_.FullName, $utf8)
             $new = ($content -creplace '\bPRJ\b', $Prefix) -creplace '<project-name>', $Name
-            if ($new -cne $content) { Set-Content -Path $_.FullName -Value $new -Encoding UTF8 -NoNewline }
+            if ($new -cne $content) { [System.IO.File]::WriteAllText($_.FullName, $new, $utf8) }
         }
 
-    # 3. The bootstrap script is not needed inside the project
+    # 4. The bootstrap script is not needed inside the project
     Remove-Item -LiteralPath (Join-Path $target 'scripts\new-project.ps1') -Force
 
-    # 4. Initial commit and push
+    # 5. Initial commit and push
     git add -A
     if (git status --porcelain) {
         git commit -m "chore: initialize $Name from agent-workspace"
