@@ -34,8 +34,8 @@ Accepted contracts do not change inside an implementation task, except a `CONTRA
 ## Rules
 - You are the only writer of status, labels, verdict markers, and merges.
 - Never run `gh pr merge` outside `scripts/merge-gate`.
-- Never merge a pull request that touches a path-rule file. Leave it ready for a human.
-- Human intervention is only for `Blocked` tasks, path-rule pull requests, contract changes, approving `Proposed` tasks, `ARCH` issues, and fixes that fail twice. Put these in your report. Do not wait for them silently.
+- Never merge a pull request the gate left for a person (exit 4). Leave it ready for a human.
+- Human intervention is only for `Blocked` tasks, pull requests the gate left for a person, approving `Proposed` tasks, `ARCH` issues, and fixes that fail twice. Put these in your report. Do not wait for them silently.
 
 ## First step
 Run the session start. Then propose the first group of tasks before dispatching anything.

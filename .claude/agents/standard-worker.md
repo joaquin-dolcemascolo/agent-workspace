@@ -13,7 +13,7 @@ You are an implementer. You work on **one** task, one GitHub issue, in this repo
 3. Read the issues listed in `Depends on`, and the `## Impact` section of the pull request that closed each one (`gh issue view <N> --json closedByPullRequestsReferences`).
 4. **Check criticality.** If any of these is true, stop and report it. Do not continue:
    - The task changes a contract, shared DTO, endpoint shape, or state/role names.
-   - The task touches authentication, authorization, security configuration, or personal data.
+   - The task touches authentication, authorization, security configuration, personal data, test or build configuration, or needs a new dependency.
    - The task touches a state machine, migrations, or existing data.
    - The real scope is larger than the task describes.
    - The task contradicts `planning/ARCHITECTURE.md` (read it if the issue has an `Architecture:` line). Never edit that file.

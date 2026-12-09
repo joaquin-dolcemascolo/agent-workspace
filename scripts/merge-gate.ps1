@@ -8,8 +8,9 @@
 #   1  error (missing configuration, git or gh failure, PR or issue not in the expected state)
 #   2  back to the implementer (conflict with main, failing tests, stale OpenAPI file)
 #   3  needs review (no valid approval for the current head, or contracts changed on main)
-#   4  path rule: leave the pull request for a human
-#   5  criticality mismatch: a crit:light task touches the API file or deletes tests
+#   4  path rule: tier 1 path, or a failed tier 2 check; leave the pull request for a human
+#   5  criticality mismatch: a crit:light task touches the API file or deletes tests,
+#      or a task that is not crit:critical touches a tier 2 path
 #
 # Codes 2 to 5 are also written to the pull request as <!-- gate v1 exit=N --> comments,
 # so the orchestrator reads the outcome from GitHub instead of from memory.
@@ -20,21 +21,42 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$pathRulePatterns = @(
-    'AGENTS.md', 'CLAUDE.md', '.claude/*', 'planning/kickoff/*', 'planning/contracts/*',
-    'planning/DEV_ENV.md', 'planning/ARCHITECTURE.md', 'planning/coordination/*', 'scripts/*', '.github/*',
-    '.gitattributes', '.npmrc', '.babelrc*', 'setup.cfg', 'tox.ini', 'conftest.py',
-    'Makefile', 'Dockerfile*', 'docker-compose*', '*.config.*', 'tsconfig*.json', 'pytest.ini',
-    'package.json', 'package-lock.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', 'yarn.lock', 'bun.lock*',
+# Tier 1: the rules of the game, the gate itself, and anything that runs on the gate's machine. Always a person.
+$tier1Patterns = @(
+    'AGENTS.md', 'CLAUDE.md', '.claude/*', 'planning/kickoff/*', 'scripts/*', '.github/*',
+    'planning/DEV_ENV.md', 'planning/ARCHITECTURE.md',
+    '.gitattributes', '.npmrc', 'pnpm-workspace.yaml', 'Makefile', 'Dockerfile*', 'docker-compose*',
+    'npm-shrinkwrap.json', 'pnpm-lock.yaml', 'yarn.lock', 'bun.lock*', '.pnpmfile.cjs', '.yarnrc*', '.yarn/*', 'bunfig.toml',
     'pom.xml', 'build.gradle*', 'settings.gradle*', 'gradlew*', 'gradle.properties',
     'requirements*.txt', 'pyproject.toml', 'poetry.lock', 'uv.lock', 'Pipfile*',
     'go.mod', 'go.sum', 'Cargo.toml', 'Cargo.lock', '*.csproj', 'Gemfile*', 'composer.json', 'composer.lock'
 )
+# Tier 2: merged automatically only for crit:critical tasks, after the extra checks below.
+$testConfigPatterns = @('.babelrc*', 'setup.cfg', 'tox.ini', 'conftest.py', '*.config.*', 'tsconfig*.json', 'pytest.ini')
+$npmManifest = 'package.json'
+$npmLock = 'package-lock.json'
+$npmRegistry = 'https://registry.npmjs.org/'
+# package.json fields that change what gets installed or run, other than the dependency lists.
+$npmGuardedFields = @('scripts', 'overrides', 'resolutions', 'pnpm', 'workspaces', 'bundledDependencies', 'bundleDependencies', 'packageManager')
+$decisionsFile = 'planning/coordination/decisions.md'
+
+# gh output is decoded with the console encoding; UTF-8 keeps issue body hashes stable.
+[Console]::OutputEncoding = [Text.Encoding]::UTF8
 
 $tmp = Join-Path $env:TEMP "merge-gate-$Pr"
 
+# In Windows PowerShell 5.1, '2>$null' on a native command throws when ErrorActionPreference is Stop,
+# so functions that expect git to fail set it to Continue locally.
 function Remove-Worktree {
+    $ErrorActionPreference = 'Continue'
     if (Test-Path $tmp) { git worktree remove --force $tmp 2>$null | Out-Null }
+}
+
+function Get-FileAt([string]$Ref, [string]$Path) {
+    $ErrorActionPreference = 'Continue'
+    $text = git show "${Ref}:$Path" 2>$null
+    if ($LASTEXITCODE -ne 0) { return $null }
+    return ($text -join "`n")
 }
 
 function Stop-Gate([int]$Code, [string]$Message) {
@@ -65,6 +87,26 @@ function Get-CodeBlock([string[]]$Lines, [string]$Heading) {
         }
     }
     return $null
+}
+
+function Test-Match([string]$File, [string[]]$Patterns) {
+    $leaf = Split-Path -Leaf $File
+    foreach ($pattern in $Patterns) {
+        if (($File -like $pattern) -or ($leaf -like $pattern)) { return $true }
+    }
+    return $false
+}
+
+function Get-JsonAt([string]$Ref, [string]$Path) {
+    $text = Get-FileAt $Ref $Path
+    if ($null -eq $text) { return [pscustomobject]@{} }
+    try { return $text | ConvertFrom-Json } catch { Stop-Gate 4 "${Path} is not valid JSON: leave it for a human" }
+}
+
+function Get-BodyHash([string]$Body) {
+    $bytes = [Text.Encoding]::UTF8.GetBytes($Body)
+    $hash = [Security.Cryptography.SHA256]::Create().ComputeHash($bytes)
+    return ([BitConverter]::ToString($hash) -replace '-', '').ToLower()
 }
 
 function Invoke-Shell([string]$Command) {
@@ -119,19 +161,91 @@ $openApiCommand = Get-CodeBlock $devEnvLines '## OpenAPI'
 if ($openApiCommand -match $placeholder) { $openApiCommand = $null }
 $openApiFile = 'apps/api/openapi.json'
 
-$changed = @(git diff --no-renames --name-only "origin/main" "origin/$branch")
+# Compare against the merge base, so commits that reached main after the branch was cut do not count as the PR's changes.
+$base = (git merge-base "origin/main" "origin/$branch").Trim()
+if ($LASTEXITCODE -ne 0) { Stop-Gate 1 'cannot find the merge base with main' }
+$changed = @(git diff --no-renames --name-only $base "origin/$branch")
 if ($LASTEXITCODE -ne 0) { Stop-Gate 1 'cannot list changed files' }
+
+$tier2 = @()
 foreach ($file in $changed) {
-    $leaf = Split-Path -Leaf $file
-    foreach ($pattern in $pathRulePatterns) {
-        if (($file -like $pattern) -or ($leaf -like $pattern)) {
-            Stop-Gate 4 "path rule applies to ${file}: leave the pull request for a human"
+    if (Test-Match $file $tier1Patterns) { Stop-Gate 4 "path rule (tier 1) applies to ${file}: leave the pull request for a human" }
+    if ($file -like 'planning/coordination/*' -and $file -ne $decisionsFile) { Stop-Gate 4 "path rule (tier 1) applies to ${file}: leave the pull request for a human" }
+    if (($file -like 'planning/contracts/*') -or ($file -eq $decisionsFile) -or (Test-Match $file $testConfigPatterns) -or
+        ((Split-Path -Leaf $file) -eq $npmManifest) -or ((Split-Path -Leaf $file) -eq $npmLock)) { $tier2 += $file }
+}
+
+if ($tier2.Count -gt 0) {
+    if ($crit -ne 'crit:critical') { Stop-Gate 5 "tier 2 paths ($($tier2 -join ', ')) need a crit:critical task: reclassify" }
+
+    # decisions.md is append-only: the branch version must start with the whole base version.
+    if ($tier2 -contains $decisionsFile) {
+        $before = "$(Get-FileAt $base $decisionsFile)".TrimEnd()
+        $after = "$(Get-FileAt "origin/$branch" $decisionsFile)"
+        if (-not $after.StartsWith($before)) { Stop-Gate 4 "$decisionsFile changes existing lines: leave the pull request for a human" }
+    }
+
+    # Contracts: only a CONTRACT issue, and its body (the text the owner approved) must not have changed since the claim.
+    if (@($tier2 | Where-Object { $_ -like 'planning/contracts/*' }).Count -gt 0) {
+        $issueInfo = gh issue view $Issue --json title,body,comments | ConvertFrom-Json
+        if ($issueInfo.title -notmatch '^\[CONTRACT\]') { Stop-Gate 4 'planning/contracts/ changed by an issue that is not [CONTRACT]: leave it for a human' }
+        $claimHash = $null
+        $claimPattern = '<!-- claim v1 branch=' + [regex]::Escape($branch) + ' body-sha256=([0-9a-f]{64}) -->'
+        foreach ($c in $issueInfo.comments) {
+            if ($c.author.login -ne $me) { continue }
+            $m = [regex]::Match($c.body, $claimPattern)
+            if ($m.Success) { $claimHash = $m.Groups[1].Value }
+        }
+        if (-not $claimHash) { Stop-Gate 4 'contract change without a body hash in the claim comment: leave it for a human' }
+        if ((Get-BodyHash $issueInfo.body) -ne $claimHash) { Stop-Gate 4 'the issue body changed after the claim: leave the contract change for a human' }
+    }
+
+    # npm: every added or changed direct dependency must be approved in ARCHITECTURE.md on main.
+    $manifests = @($tier2 | Where-Object { (Split-Path -Leaf $_) -eq $npmManifest })
+    foreach ($lock in @($tier2 | Where-Object { (Split-Path -Leaf $_) -eq $npmLock })) {
+        $folder = Split-Path -Parent $lock
+        $ownManifest = if ($folder) { "$folder/$npmManifest" -replace '\\', '/' } else { $npmManifest }
+        if ($manifests -notcontains $ownManifest) { Stop-Gate 4 "${lock} changed without ${ownManifest}: leave it for a human" }
+        $lockJson = Get-JsonAt "origin/$branch" $lock
+        if ($lockJson.packages) {
+            foreach ($entry in $lockJson.packages.PSObject.Properties) {
+                $resolved = $entry.Value.resolved
+                if ($resolved -and -not $resolved.StartsWith($npmRegistry)) { Stop-Gate 4 "${lock}: $($entry.Name) resolves outside the registry ($resolved)" }
+            }
+        }
+    }
+    if ($manifests.Count -gt 0) {
+        $architecture = @("$(Get-FileAt 'origin/main' 'planning/ARCHITECTURE.md')" -split "`n" | ForEach-Object { $_.TrimEnd("`r") })
+        $approved = @()
+        $inList = $false
+        foreach ($line in $architecture) {
+            if ($line -eq '## Approved dependencies') { $inList = $true; continue }
+            if ($inList -and $line.StartsWith('## ')) { break }
+            if ($inList -and $line -match '^- `?([^`\s_][^`\s]*)`?') { $approved += $Matches[1] }
+        }
+        foreach ($manifest in $manifests) {
+            $old = Get-JsonAt $base $manifest
+            $new = Get-JsonAt "origin/$branch" $manifest
+            foreach ($field in $npmGuardedFields) {
+                if (($old.$field | ConvertTo-Json -Compress -Depth 20) -ne ($new.$field | ConvertTo-Json -Compress -Depth 20)) {
+                    Stop-Gate 4 "${manifest}: the $field field changed: leave it for a human"
+                }
+            }
+            foreach ($section in 'dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies') {
+                if (-not $new.$section) { continue }
+                foreach ($dep in $new.$section.PSObject.Properties) {
+                    $before = if ($old.$section) { $old.$section.($dep.Name) } else { $null }
+                    if ($before -eq $dep.Value) { continue }
+                    if ($approved -notcontains $dep.Name) { Stop-Gate 4 "${manifest}: dependency $($dep.Name) is not approved in planning/ARCHITECTURE.md" }
+                    if ($dep.Value -match '[:/]') { Stop-Gate 4 "${manifest}: dependency $($dep.Name) does not come from the registry ($($dep.Value))" }
+                }
+            }
         }
     }
 }
 
 if ($crit -eq 'crit:light') {
-    $statuses = @(git diff --no-renames --name-status "origin/main" "origin/$branch")
+    $statuses = @(git diff --no-renames --name-status $base "origin/$branch")
     $deletedTests = @($statuses | Where-Object { $_ -match '^D\s+.*(test|spec)' })
     if (($changed -contains $openApiFile) -or $deletedTests.Count -gt 0) {
         Stop-Gate 5 'LIGHT task touches the API file or deletes tests: reclassify to STANDARD'

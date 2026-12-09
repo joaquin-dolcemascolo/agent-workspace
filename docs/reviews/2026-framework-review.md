@@ -35,6 +35,15 @@ A review agent tested the previous version in a scratch repo. The problems it fo
 7. ~~Budget per task.~~ Decided: at most three verdict markers per pull request, any cause; it replaces the "two rounds" rule. The reviewer runs at medium effort for STANDARD, high for CRITICAL.
 8. One GitHub account runs everything, so authorship is not a control. Proposed later: a separate account or a limited token for agents.
 
+## 2b. Autonomy (decided 2026-12-08)
+
+The owner wants the least human intervention possible. Decided, after a security review:
+- The path rule has two tiers. Tier 1 (rules of the game, the gate, `DEV_ENV.md`, `ARCHITECTURE.md`, non-npm manifests, anything that runs on the gate's machine) always goes to a person. Tier 2 (contracts, appending to `decisions.md`, test and build config, npm manifests and lockfiles) merges automatically for `crit:critical` tasks, with extra gate checks: approved dependency list read from `main`, no `scripts` changes, registry-only versions, append-only `decisions.md`, and an unchanged issue body for contracts (hash in the claim comment).
+- The architect merges its own skeleton and architecture pull requests after the owner's explicit OK in the session, an `owner-ok` comment, and the permission prompt for `gh pr merge`.
+- `CONTRACT` issues carry the contract text; moving them to `Todo` is the owner's approval.
+- Only npm is automated for dependencies; other ecosystems stay tier 1 until the gate can read their manifests.
+- Accepted risks: transitive npm dependencies are only checked for their source (the registry); one account writes everything, so the `owner-ok` comment and the claim author are a trace, not a proof; an issue body edited between `Todo` and the claim is not detected; the gate cannot verify the review effort; Windows PowerShell 5.1 may fail to parse a very large `package-lock.json`, which ends in exit 4 (safe side).
+
 ## 3. Known inconsistencies
 
 Fixed: CI mentions (LIGHT merge row, failing main, `workflow` scope dropped), status location in `README.md`, branch names (`feature/PRJ-<issue>` everywhere), task IDs in the workers, co-author trailer (now the session's own), contract status values (`accepted` only), `apps/api/` in `apps/README.md`, the "planned" hook (now stated as not existing), `planning/DEV_ENV.md` in the path rule list of `AGENTS.md`, `Closes #<issue>` in every worker's pull request, and the gate treating `<placeholder>` commands in `DEV_ENV.md` as not defined.

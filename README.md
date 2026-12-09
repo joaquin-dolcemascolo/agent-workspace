@@ -21,7 +21,7 @@ Each project is a monorepo: application code, planning, and the rules that agent
 │   ├── coordination/decisions.md # Log of accepted contract changes
 │   ├── templates/task.md         # Issue body template
 │   └── kickoff/                  # Prompts and launch commands: architect.md, orchestrator.md
-├── scripts/merge-gate.ps1        # The only path to a merge (checks, contracts, path rule)
+├── scripts/merge-gate.ps1        # The only path to a merge (checks, contracts, path rule tiers)
 └── apps/                         # Application code (backend, web, mobile, ...)
 ```
 
@@ -40,9 +40,9 @@ Alternative without the script: on GitHub, click "Use this template", then repla
 ## Using it
 
 1. On the project board, open Workflows and turn off "Item closed". This can only be done in the web UI.
-2. **Bootstrap:** start the architect with `planning/kickoff/architect.md`, in bootstrap mode. Together you decide the stack and write `planning/ARCHITECTURE.md`; the architect opens one pull request with the skeleton (apps, `DEV_ENV.md`, first contracts) and drafts the first issues as `Proposed`. You review and merge the skeleton, and move the first issues to `Todo`.
+2. **Bootstrap:** start the architect with `planning/kickoff/architect.md`, in bootstrap mode. Together you decide the stack and write `planning/ARCHITECTURE.md`; the architect opens one pull request with the skeleton (apps, `DEV_ENV.md`, first contracts) and drafts the first issues as `Proposed`. You review the skeleton and say OK in the session; the architect merges it. Then you move the first issues to `Todo`.
 3. Start the orchestrator with the command in `planning/kickoff/orchestrator.md`. It classifies tasks, dispatches subagents in isolated worktrees, reviews, and merges. Humans intervene only in the cases listed in `AGENTS.md`.
-4. **Changing the architecture later:** start the architect again, in change mode, and say what should change. It proposes options, updates `planning/ARCHITECTURE.md` in a pull request you merge, and writes the migration as `Proposed` issues.
+4. **Changing the architecture later:** start the architect again, in change mode, and say what should change. It proposes options, updates `planning/ARCHITECTURE.md` in a pull request it merges after your OK, and writes the migration as `Proposed` issues.
 
 ## Key conventions
 

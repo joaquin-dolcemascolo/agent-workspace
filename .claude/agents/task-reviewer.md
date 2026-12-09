@@ -21,13 +21,19 @@ You are a reviewer. You are given the issue body, the contract area names, the p
 6. **Obvious regressions:** build, lint, broken imports.
 7. **Architecture:** the diff does not contradict `planning/ARCHITECTURE.md` (for example, a new framework or data store it does not list) and does not edit it. If the issue has an `Architecture:` line, the diff follows that decision.
 
+## Tier 2 files (test and build configuration, `package.json`, lockfiles)
+
+- Any change that skips, disables, or weakens tests, or lowers a coverage or quality threshold: `CHANGES REQUESTED`.
+- Any added dependency that is not listed under "Approved dependencies" in `planning/ARCHITECTURE.md`: `CHANGES REQUESTED`.
+
 ## CONTRACT tasks
 
 Tests and the end-to-end check do not apply. Check instead:
-1. The diff touches only `planning/contracts/`.
-2. The area file does not contradict the Global rules or another `accepted` area.
-3. The index lists the area with status `accepted`.
-4. The area file stays under about 200 lines.
+1. The diff touches only `planning/contracts/` and appends one entry to `planning/coordination/decisions.md`.
+2. The files say what the issue body says, and nothing more.
+3. The area file does not contradict the Global rules or another `accepted` area.
+4. The index lists the area with status `accepted`.
+5. The area file stays under about 200 lines.
 
 ## OpenAPI check (when `apps/api/openapi.json` is in the diff)
 

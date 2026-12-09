@@ -17,7 +17,7 @@ Complete this section when the project starts. Add a rule each time an agent mak
 Precedence: (1) contracts, security, and data integrity > (2) acceptance criteria, required tests, and error handling > (3) conventions in this file and existing patterns in the code > (4) the rules below.
 
 1. Write the least code that meets the criteria. Reuse existing functions before adding new ones. Unrequested features or options go to a `Proposed` issue, not into the diff.
-2. Do not add an abstraction (interface, base class, factory, wrapper) with a single use unless the task asks for it. Do not add a dependency unless the standard library or an existing dependency cannot do the job, and justify it in the pull request.
+2. Do not add an abstraction (interface, base class, factory, wrapper) with a single use unless the task asks for it. Do not add a dependency unless the standard library or an existing dependency cannot do the job, and justify it in the pull request. Only dependencies listed under "Approved dependencies" in `planning/ARCHITECTURE.md` can be added by an agent.
 3. Simplifying never removes validation, error handling, or tests. Removing any of them requires an acceptance criterion that says so.
 4. Names state intent. If a comment explains what the code does, rename or restructure the code instead.
 5. Comment only the *why*: non-obvious decisions, workarounds (with a link), and ordering or security constraints. Keep license headers. Do not delete existing comments unless your change makes them false.

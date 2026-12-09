@@ -8,7 +8,7 @@ Branching is trunk-based: `main` is the only long-lived branch. Versions are mar
 
 | Role | Does | Runs as |
 |---|---|---|
-| Architect | Decides the stack with the owner, keeps `planning/ARCHITECTURE.md`, builds the bootstrap skeleton, writes migration issues. Never merges, never dispatches workers. | Owner's session: `claude --model claude-opus-5-5 --effort high` (see `planning/kickoff/architect.md`) |
+| Architect | Decides the stack with the owner, keeps `planning/ARCHITECTURE.md`, builds the bootstrap skeleton, writes migration issues. Merges only its own pull requests, after the owner's explicit OK in the session. Never dispatches workers. | Owner's session: `claude --model claude-opus-5-5 --effort high` (see `planning/kickoff/architect.md`) |
 | Orchestrator | Reconciles state, claims tasks, classifies criticality, dispatches, publishes verdicts, merges. **Never writes product code.** | Main session: `claude --model claude-opus-5-5 --effort medium` |
 | `critical-worker` | Contracts, auth, state machines, migrations, security, build and test config, P0 tasks that block others | Subagent |
 | `standard-worker` | P0/P1 features and normal chores | Subagent |
@@ -43,21 +43,24 @@ Rows are checked top to bottom; the first match wins. Reconciliation never chang
 Answer these four questions in order. The first **yes** makes the task CRITICAL.
 
 1. Does it change a contract, a shared DTO, an endpoint shape, or state/role names?
-2. Does it touch authentication, authorization, security configuration (CORS, CSRF, secrets), personal data, CI, or build and test configuration?
+2. Does it touch authentication, authorization, security configuration (CORS, CSRF, secrets), personal data, CI, build and test configuration, or a dependency (`package.json`, lockfiles)?
 3. Does it touch a state machine, migrations, or existing data?
 4. Is it P0, and does another task consume its output through a contract or data?
 
 If all answers are **no**: STANDARD for P0/P1 work, LIGHT for P2 work, docs, renames, dead-code removal, and non-security config. If in doubt, go up one level.
 
-**Path rule (overrides everything):** a pull request that changes any of these paths is never merged automatically. It is left ready for a human: `AGENTS.md`, `CLAUDE.md`, `.claude/**`, `planning/kickoff/**`, `planning/contracts/**`, `planning/coordination/**`, `planning/DEV_ENV.md`, `planning/ARCHITECTURE.md`, `scripts/**`, `.github/**`, any test or build configuration file, and any package manifest or lockfile (`package.json`, `package-lock.json`, `pom.xml`, `build.gradle*`, `requirements*.txt`, `pyproject.toml`, `go.mod`, `go.sum`, `Cargo.toml`, `Cargo.lock`, `*.csproj`, and similar). Adding or changing a dependency is always a human decision.
+**Path rule (overrides everything).** The full lists are in `scripts/merge-gate.ps1`.
+
+- **Tier 1, always a person (gate exit 4):** the rules of the game and anything that runs on the gate's machine. `AGENTS.md`, `CLAUDE.md`, `.claude/**`, `planning/kickoff/**`, `scripts/**`, `.github/**`, `planning/DEV_ENV.md`, `planning/ARCHITECTURE.md`, `planning/coordination/**` (except appending to `decisions.md`), `.npmrc`, `.gitattributes`, `Makefile`, `Dockerfile*`, `docker-compose*`, package-manager configuration (`.yarnrc*`, `.pnpmfile.cjs`, `bunfig.toml`, `pnpm-workspace.yaml`), every lockfile except `package-lock.json`, and every manifest that is not `package.json` (`pom.xml`, `requirements*.txt`, `pyproject.toml`, `go.mod`, `Cargo.toml`, `*.csproj`, and similar).
+- **Tier 2, automatic only for a `crit:critical` task (otherwise exit 5):** `planning/contracts/**` (only from a `[CONTRACT]` issue whose body has not changed since the claim), appending entries to `planning/coordination/decisions.md`, test and build configuration (`*.config.*`, `tsconfig*.json`, `pytest.ini`, `conftest.py`, and similar), and npm `package.json` and `package-lock.json`. For npm, every added or changed direct dependency must be listed under "Approved dependencies" in `planning/ARCHITECTURE.md` on `main` and come from the registry; `package-lock.json` must change together with its own `package.json` and resolve only to the npm registry; a change to `scripts`, `overrides`, `resolutions`, `workspaces`, `packageManager`, or bundled dependencies goes to a person. The gate cannot check the review effort: the high-effort review of tier 2 relies on the orchestrator's instructions. Transitive dependencies are only checked for their source: an accepted risk.
 
 **Reclassification:** an implementer that finds a **yes** while working stops and reports it. The orchestrator reclassifies the task.
 
 | Criticality | Implementer | Review | Merge |
 |---|---|---|---|
-| CRITICAL | `critical-worker` | Mandatory | Gate, unless the path rule applies |
-| STANDARD | `standard-worker` | Mandatory | Gate, unless the path rule applies |
-| LIGHT | `light-worker` | None (`LIGHT_OK` marker) | Gate, unless the path rule applies |
+| CRITICAL | `critical-worker` | Mandatory, high effort | Gate, unless tier 1 applies or a tier 2 check fails |
+| STANDARD | `standard-worker` | Mandatory, medium effort | Gate, unless tier 1 or tier 2 applies |
+| LIGHT | `light-worker` | None (`LIGHT_OK` marker) | Gate, unless tier 1 or tier 2 applies |
 
 ## Claim
 
@@ -69,7 +72,13 @@ gh api repos/{owner}/{repo}/git/refs -f ref=refs/heads/feature/PRJ-<issue> -f sh
 
 - Use `fix/` instead of `feature/` for fix tasks.
 - If the API answers 422, check whether the branch exists: `gh api repos/{owner}/{repo}/branches/<branch>`. If it exists, the task is taken: skip it. If it does not, the error is something else (for example, an invalid name): stop and report it.
-- If it succeeds, set the status to `In progress` and comment on the issue. The first line of the comment is `<!-- claim v1 branch=<branch> -->`, followed by the session ID.
+- If it succeeds, set the status to `In progress` and comment on the issue. The first line of the comment is `<!-- claim v1 branch=<branch> body-sha256=<hash> -->`, followed by the session ID. The hash is the SHA-256 of the issue body, so the gate can tell if the approved text changed later:
+
+  ```powershell
+  [Console]::OutputEncoding = [Text.Encoding]::UTF8
+  $body = (gh issue view <issue> --json body | ConvertFrom-Json).body
+  ([BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($body))) -replace '-', '').ToLower()
+  ```
 
 The branch exists only once a task is claimed. Creating a ref is atomic, so this works even with more than one session.
 
@@ -89,11 +98,12 @@ Claude Code creates agent worktrees under `.claude/worktrees/`, which is git-ign
 
 ### CONTRACT tasks
 
-A `CONTRACT` task creates or changes a file in `planning/contracts/`. It is always `crit:critical`, a person approves it before it reaches `Todo`, and `critical-worker` does it.
+A `CONTRACT` task creates or changes a file in `planning/contracts/`. It is always `crit:critical`, and `critical-worker` does it.
 
-- The worker edits the area file and the index, with status `accepted`: the human merge is the approval. It needs no tests and no end-to-end check.
-- Review is mandatory. Then the gate stops at the path rule (exit 4).
-- The gate stops before it updates the branch or runs tests. The person who merges first updates the branch with `main` and runs the tests, then merges and appends the entry in `planning/coordination/decisions.md`. To reject the change, the person closes the pull request.
+- The issue body carries the contract text itself: states, fields, rules, errors. The owner approves that text by moving the issue from `Proposed` to `Todo`.
+- The worker writes that text into the area file and the index, with status `accepted`, and appends one entry to `planning/coordination/decisions.md` (date, issue, decision, "approved by the owner in #<issue>"). It needs no tests and no end-to-end check.
+- The reviewer checks that the files say what the issue body says, nothing more.
+- The gate merges it like any tier 2 change, and refuses if the issue body changed after the claim. An edit between the owner's move to `Todo` and the claim is not detected: claim `CONTRACT` tasks soon after they reach `Todo`. To reject a change after the fact, the owner opens a new `CONTRACT` issue.
 
 ## Review
 
@@ -120,7 +130,7 @@ For CRITICAL and STANDARD:
 
 1. Find the latest verdict marker on the pull request. It must be `APPROVED`, or `LIGHT_OK` for a `crit:light` task.
 2. Before running any code from the pull request, check the diff against `origin/main`:
-   - If the path rule applies, stop (exit 4) and leave the pull request for a human. Do not run the gate again on a pull request whose latest gate comment is `exit=4`: list it in the report. The human merges it or closes it.
+   - If tier 1 applies, or a tier 2 check fails, stop (exit 4) and leave the pull request for a human. If tier 2 applies to a task that is not `crit:critical`, stop (exit 5) and reclassify it. Do not run the gate again on a pull request whose latest gate comment is `exit=4`: list it in the report. The human merges it or closes it.
    - If a `crit:light` task touches `apps/api/openapi.json` or deletes tests, stop (exit 5) and reclassify it.
 3. Accept the verdict if its SHA is the current head, or if the head is a merge commit whose first parent is that SHA and whose second parent is an ancestor of `origin/main`.
 4. If the branch is behind `main` with conflicts, the task goes back to the implementer. No merge. The new head needs a new verdict (see Review budget).
@@ -178,12 +188,12 @@ An agent that finds an architecture problem creates an issue with track `ARCH`, 
 ## Rules
 
 1. Only the orchestrator writes status, labels, verdict markers, and merges. One exception: any agent that creates an issue adds it to the board with Status `Proposed`, never empty.
-2. Agents never merge by hand and never push to `main`; workers push only to their own branch. Code reaches `main` only through the merge gate, or through a pull request a person merges (path-rule pull requests, the bootstrap skeleton, architecture changes). No hook enforces this yet: it relies on the agents' instructions.
-3. Accepted contracts change only through a `CONTRACT` task (see "CONTRACT tasks"), recorded in `planning/coordination/decisions.md`. The only other way in is the bootstrap skeleton, which a person merges.
+2. Agents never push to `main`; workers push only to their own branch. Code reaches `main` only through the merge gate, through a tier 1 pull request a person merges, or through the architect: in the owner's session, for its own skeleton or architecture pull request, after the owner's explicit OK there, and after an `owner-ok` comment (see `planning/kickoff/architect.md`). No hook enforces this yet: it relies on the agents' instructions.
+3. Accepted contracts change only through a `CONTRACT` task (see "CONTRACT tasks"), recorded in `planning/coordination/decisions.md`. The only other way in is the bootstrap skeleton.
 4. Acceptance criteria are never edited to make a task pass. If one is wrong, say so in the pull request.
 5. Scope creep becomes a new issue, created as `Proposed`. The current task is not expanded.
 6. A feature is done only after an end-to-end check, not only a unit test. `CONTRACT` tasks are exempt.
-7. Humans intervene only for: `Blocked` tasks, path-rule pull requests, contract changes, approving `Proposed` tasks, `ARCH` issues and architect sessions, and a fix that fails twice.
+7. Humans intervene only for: `Blocked` tasks, tier 1 pull requests (and tier 2 ones the gate sends back to a person), approving `Proposed` tasks (including the text of `CONTRACT` tasks), `ARCH` issues and architect sessions, and a fix that fails twice.
 
 ## If you are a subagent
 

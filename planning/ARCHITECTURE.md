@@ -14,6 +14,12 @@ One entry per decision. IDs are never reused.
 - **Discarded:** _(other options, one line each, with the reason)_
 - **Revisit when:** _(a concrete trigger, or "no trigger")_
 
+## Approved dependencies
+
+Libraries agents may add without asking, one exact package name per line. The merge gate reads this list from `main`; any other dependency goes to a person. Changing this list is an architecture change.
+
+- _(none yet)_
+
 ## Pending
 
 Questions not decided yet, and what each one blocks.
