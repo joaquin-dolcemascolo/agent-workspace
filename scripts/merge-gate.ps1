@@ -263,15 +263,17 @@ try {
     $updated = $false
 
     if ($head -ne $verdictSha) {
-        # A merge head is accepted only if git would produce exactly that tree from the approved commit and main.
-        $parents = (git rev-list --parents -n 1 HEAD).Trim().Split(' ')
-        if ($parents.Count -ne 3) { Stop-Gate 3 'the approval does not cover the current head' }
-        if ($parents[1] -ne $verdictSha) { Stop-Gate 3 'the approval does not cover the current head' }
-        git merge-base --is-ancestor $parents[2] origin/main
-        if ($LASTEXITCODE -ne 0) { Stop-Gate 3 'the merge head brings in commits that are not on main' }
-        $expectedTree = (git merge-tree --write-tree $parents[1] $parents[2] | Select-Object -First 1).Trim()
-        $actualTree = (git rev-parse "HEAD^{tree}").Trim()
-        if ($expectedTree -ne $actualTree) { Stop-Gate 3 'the merge head contains changes that were not in the approved commit' }
+        # Commits after the approved one are accepted only if each is a clean merge with main:
+        # a merge of two parents whose tree is exactly what git produces from them.
+        git merge-base --is-ancestor $verdictSha HEAD
+        if ($LASTEXITCODE -ne 0) { Stop-Gate 3 'the approval does not cover the current head' }
+        foreach ($commit in @(git rev-list HEAD --not $verdictSha origin/main)) {
+            $parents = (git rev-list --parents -n 1 $commit).Trim().Split(' ')
+            if ($parents.Count -ne 3) { Stop-Gate 3 'the approval does not cover the current head' }
+            $expectedTree = (git merge-tree --write-tree $parents[1] $parents[2] | Select-Object -First 1).Trim()
+            $actualTree = (git rev-parse "$commit^{tree}").Trim()
+            if ($expectedTree -ne $actualTree) { Stop-Gate 3 'a merge on the branch contains changes that were not in the approved commit' }
+        }
     }
 
     git merge-base --is-ancestor origin/main HEAD
@@ -283,7 +285,7 @@ try {
         }
         $updated = $true
         $newParents = (git rev-list --parents -n 1 HEAD).Trim().Split(' ')
-        if ($newParents[1] -ne $verdictSha) { Stop-Gate 3 'the update changed a head that was not approved' }
+        if ($newParents[1] -ne $head) { Stop-Gate 3 'the update changed a head that was not checked' }
     }
 
     $contractChanges = git log --format=%H "$verdictSha..origin/main" -- planning/contracts/
@@ -307,6 +309,13 @@ try {
     Remove-Worktree
 }
 
+# After a push GitHub recomputes mergeability for a few seconds; merging before that fails.
+for ($attempt = 1; $attempt -le 30; $attempt++) {
+    $state = gh pr view $Pr --json headRefOid,mergeable | ConvertFrom-Json
+    if ($state.headRefOid -eq $finalHead -and $state.mergeable -eq 'MERGEABLE') { break }
+    if ($state.mergeable -eq 'CONFLICTING') { Stop-Gate 2 'GitHub reports conflicts with main: send the task back to the implementer' }
+    Start-Sleep -Seconds 2
+}
 gh pr merge $Pr --squash --match-head-commit $finalHead
 if ($LASTEXITCODE -ne 0) { Stop-Gate 1 'gh pr merge failed' }
 Write-Host "merge-gate: merged PR $Pr"

@@ -132,7 +132,7 @@ For CRITICAL and STANDARD:
 2. Before running any code from the pull request, check the diff against `origin/main`:
    - If tier 1 applies, or a tier 2 check fails, stop (exit 4) and leave the pull request for a human. If tier 2 applies to a task that is not `crit:critical`, stop (exit 5) and reclassify it. Do not run the gate again on a pull request whose latest gate comment is `exit=4`: list it in the report. The human merges it or closes it.
    - If a `crit:light` task touches `apps/api/openapi.json` or deletes tests, stop (exit 5) and reclassify it.
-3. Accept the verdict if its SHA is the current head, or if the head is a merge commit whose first parent is that SHA and whose second parent is an ancestor of `origin/main`.
+3. Accept the verdict if its SHA is the current head, or if every commit after it that is not on `main` is a clean merge (two parents, and exactly the tree git produces from them). This covers branches the gate already updated with `main` once or more.
 4. If the branch is behind `main` with conflicts, the task goes back to the implementer. No merge. The new head needs a new verdict (see Review budget).
 5. If the branch is behind `main` without conflicts, update it with `main`. Then, on the new head, the gate runs these checks itself. There is no CI to wait for.
    - (a) If `planning/contracts/` changed on `origin/main` after the verdict's SHA (`git log <verdict-sha>..origin/main -- planning/contracts/` is not empty), push the updated head if the update made one, and stop. The new head needs a new review: follow the Review section again automatically, reading the head SHA after the gate's push. The next run passes this check, because the approved head will include the new contracts.
