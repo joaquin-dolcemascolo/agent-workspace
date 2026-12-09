@@ -2,7 +2,7 @@
 
 Application code, one folder per application. Examples:
 
-- `apps/backend/`
+- `apps/api/` (the backend; it publishes `apps/api/openapi.json`)
 - `apps/web/`
 - `apps/mobile/`
 

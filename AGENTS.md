@@ -9,7 +9,7 @@ Branching is trunk-based: `main` is the only long-lived branch. Versions are mar
 | Role | Does | Runs as |
 |---|---|---|
 | Orchestrator | Reconciles state, claims tasks, classifies criticality, dispatches, publishes verdicts, merges. **Never writes product code.** | Main session: `claude --model claude-opus-5-5 --effort medium` |
-| `critical-worker` | Contracts, auth, state machines, migrations, security, CI/build config, P0 tasks that block others | Subagent |
+| `critical-worker` | Contracts, auth, state machines, migrations, security, build and test config, P0 tasks that block others | Subagent |
 | `standard-worker` | P0/P1 features and normal chores | Subagent |
 | `light-worker` | P2 work, docs, renames, bounded cleanup, non-security config | Subagent |
 | `task-reviewer` | Reviews a pull request and returns a verdict as text. Does not publish, does not merge. | Subagent: effort high for CRITICAL, medium for STANDARD |
@@ -48,7 +48,7 @@ Answer these four questions in order. The first **yes** makes the task CRITICAL.
 
 If all answers are **no**: STANDARD for P0/P1 work, LIGHT for P2 work, docs, renames, dead-code removal, and non-security config. If in doubt, go up one level.
 
-**Path rule (overrides everything):** a pull request that changes any of these paths is never merged automatically. It is left ready for a human: `AGENTS.md`, `CLAUDE.md`, `.claude/**`, `planning/kickoff/**`, `planning/contracts/**`, `planning/coordination/**`, `scripts/**`, `.github/**`, any test or build configuration file, and any package manifest or lockfile (`package.json`, `package-lock.json`, `pom.xml`, `build.gradle*`, `requirements*.txt`, `pyproject.toml`, `go.mod`, `go.sum`, `Cargo.toml`, `Cargo.lock`, `*.csproj`, and similar). Adding or changing a dependency is always a human decision.
+**Path rule (overrides everything):** a pull request that changes any of these paths is never merged automatically. It is left ready for a human: `AGENTS.md`, `CLAUDE.md`, `.claude/**`, `planning/kickoff/**`, `planning/contracts/**`, `planning/coordination/**`, `planning/DEV_ENV.md`, `scripts/**`, `.github/**`, any test or build configuration file, and any package manifest or lockfile (`package.json`, `package-lock.json`, `pom.xml`, `build.gradle*`, `requirements*.txt`, `pyproject.toml`, `go.mod`, `go.sum`, `Cargo.toml`, `Cargo.lock`, `*.csproj`, and similar). Adding or changing a dependency is always a human decision.
 
 **Reclassification:** an implementer that finds a **yes** while working stops and reports it. The orchestrator reclassifies the task.
 
@@ -56,7 +56,7 @@ If all answers are **no**: STANDARD for P0/P1 work, LIGHT for P2 work, docs, ren
 |---|---|---|---|
 | CRITICAL | `critical-worker` | Mandatory | Gate, unless the path rule applies |
 | STANDARD | `standard-worker` | Mandatory | Gate, unless the path rule applies |
-| LIGHT | `light-worker` | None | Gate, only if CI is green |
+| LIGHT | `light-worker` | None (`LIGHT_OK` marker) | Gate, unless the path rule applies |
 
 ## Claim
 
@@ -102,7 +102,7 @@ Before the review, the orchestrator checks the diff of that SHA. If a LIGHT task
 
 For CRITICAL and STANDARD:
 
-1. The orchestrator dispatches `task-reviewer` with `isolation: "worktree"`, passing the issue body, the area names, and the SHA. For a STANDARD task it sets `effort: "medium"` on the dispatch; a CRITICAL task keeps the reviewer's default (high).
+1. The orchestrator dispatches `task-reviewer` with `isolation: "worktree"`, passing the issue body, the area names, the pull request number, and the SHA. For a STANDARD task it sets `effort: "medium"` on the dispatch; a CRITICAL task keeps the reviewer's default (high).
 2. The reviewer returns `APPROVED` or `CHANGES REQUESTED` and the list of issues as `file:line`. If it could not check out the SHA, it returns no verdict: dispatch it once more, and if it fails again, set the task `Blocked`.
 3. The orchestrator publishes the verdict as a comment on the pull request, with this marker as the first line:
 
@@ -126,7 +126,7 @@ For CRITICAL and STANDARD:
 5. If the branch is behind `main` without conflicts, update it with `main`. Then, on the new head, the gate runs these checks itself. There is no CI to wait for.
    - (a) If `planning/contracts/` changed on `origin/main` after the verdict's SHA (`git log <verdict-sha>..origin/main -- planning/contracts/` is not empty), push the updated head if the update made one, and stop. The new head needs a new review: follow the Review section again automatically, reading the head SHA after the gate's push. The next run passes this check, because the approved head will include the new contracts.
    - (b) Run the test suite with the command in `planning/DEV_ENV.md`. If it fails, stop.
-   - (c) Regenerate the OpenAPI file with the command in the OpenAPI section of `planning/DEV_ENV.md`. If `git diff --exit-code -- apps/api/openapi.json` shows changes, stop: the committed file was stale.
+   - (c) Regenerate the OpenAPI file with the command in the OpenAPI section of `planning/DEV_ENV.md` (skipped if that section still holds only the placeholder). If `git diff --exit-code -- apps/api/openapi.json` shows changes, stop: the committed file was stale.
    - A failure in (b) or (c) sends the task back to the implementer. The new head needs a new verdict (see Review budget).
 6. Merge with `gh pr merge --squash --match-head-commit <head>`. One merge at a time.
 
@@ -138,7 +138,7 @@ For CRITICAL and STANDARD:
 
 ## Failing main
 
-If CI fails on `main`, the orchestrator dispatches nothing new. It creates a CRITICAL `fix/` task with the test output, with secrets and local paths removed. That fix goes through the normal review. If the fix fails twice, a human decides.
+If the tests fail on `main` (Session start, step 3), the orchestrator dispatches nothing new. It creates a CRITICAL `fix/` task with the test output, with secrets and local paths removed. That fix goes through the normal review. If the fix fails twice, a human decides.
 
 ## Migrations
 
@@ -156,7 +156,7 @@ A task is orphaned when its branch exists, there is no pull request, and its las
 
 ## Session start
 
-1. Check `gh auth status`: the expected account, and the scopes `repo`, `project`, and `workflow`. If anything differs, stop.
+1. Check `gh auth status`: the expected account, and the scopes `repo` and `project`. If anything differs, stop.
 2. Read `CLAUDE.md`, `planning/README.md`, `planning/contracts/`, and `planning/DEV_ENV.md`.
 3. Run the tests on `main`. If they fail, follow "Failing main" and dispatch nothing else.
 4. Resolve the project's field and option IDs by name.
@@ -171,7 +171,7 @@ Agents may create issues, but they always start as `Proposed`. The orchestrator 
 ## Rules
 
 1. Only the orchestrator writes status, labels, verdict markers, and merges.
-2. Workers push only to their own branch. Nothing reaches `main` except through the merge gate. A hook enforces this (planned).
+2. Workers push only to their own branch. Nothing reaches `main` except through the merge gate. No hook enforces this yet: it relies on the agents' instructions.
 3. Accepted contracts change only through a `CONTRACT` task (see "CONTRACT tasks"), recorded in `planning/coordination/decisions.md`.
 4. Acceptance criteria are never edited to make a task pass. If one is wrong, say so in the pull request.
 5. Scope creep becomes a new issue, created as `Proposed`. The current task is not expanded.
@@ -184,4 +184,4 @@ Agents may create issues, but they always start as `Proposed`. The orchestrator 
 - If a criticality question answers **yes**, stop and report it.
 - Your report includes: what changed, the tests you ran and their result, the pull request link, and anything another task must know.
 - Pull request descriptions end with `🤖 Generated with [Claude Code](https://claude.com/claude-code)`.
-- Commit messages end with `Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>`.
+- Commit messages end with the co-author trailer that your session's system notice gives. Do not copy a trailer from another model.

@@ -35,16 +35,12 @@ A review agent tested the previous version in a scratch repo. The problems it fo
 7. ~~Budget per task.~~ Decided: at most three verdict markers per pull request, any cause; it replaces the "two rounds" rule. The reviewer runs at medium effort for STANDARD, high for CRITICAL.
 8. One GitHub account runs everything, so authorship is not a control. Proposed later: a separate account or a limited token for agents.
 
-## 3. Known inconsistencies (not fixed)
+## 3. Known inconsistencies
 
-- `AGENTS.md` mentions CI in several places (merge gate, failing main, `workflow` scope). There is no CI.
-- `README.md` says the status lives in a `status:` field of a task file. It lives on the board.
-- Branch names differ: `feat/PRJ-<ID>-<slug>` in `README.md`, `feature/<PREFIX>-<issue>` in `AGENTS.md`, `feature/PRJ-<ID>` in the workers. The issue number is the real ID.
-- The workers still say `PRJ-<TRACK>-<NNN>` (the old task-file scheme).
-- `AGENTS.md` fixes the co-author trailer to one model for all subagents. The trailer should be the one the session's system notice gives.
-- Contract status values: `ACCEPTED` in `README.md`, `accepted` / `draft` in the index.
-- `apps/README.md` suggests `apps/backend/`, but the OpenAPI file is in `apps/api/`.
-- The hook that blocks pushes to `main` is listed as "planned". It does not exist.
+Fixed: CI mentions (LIGHT merge row, failing main, `workflow` scope dropped), status location in `README.md`, branch names (`feature/PRJ-<issue>` everywhere), task IDs in the workers, co-author trailer (now the session's own), contract status values (`accepted` only), `apps/api/` in `apps/README.md`, the "planned" hook (now stated as not existing), `planning/DEV_ENV.md` in the path rule list of `AGENTS.md`, `Closes #<issue>` in every worker's pull request, and the gate treating `<placeholder>` commands in `DEV_ENV.md` as not defined.
+
+Still open:
+- The `workflow` scope was dropped. If a person later adds `.github/workflows/` to `main`, the gate's push that updates a branch with `main` may be rejected (exit 1). Add the scope back if the project gets CI.
 - `new-project.ps1` creates private repos, and branch protection may need a paid plan on private repos. Verify before relying on it.
 
 ## 4. Prompt for the next session
@@ -54,5 +50,5 @@ A reviewed prompt was checked against the repo. The corrected version is in the 
 ## 5. Repo state at the time of writing
 
 - Published: commit `c63b20e` (version 0.2.0). No git tag exists yet.
-- Local, uncommitted: the changes listed in section 1 and 2 of the previous work, plus `scripts/merge-gate.ps1` (rewritten) and this document.
+- Local commits not pushed: everything after `c63b20e` (see `git log origin/main..main`).
 - Git identity for this repo: the GitHub noreply address. Never a personal address.

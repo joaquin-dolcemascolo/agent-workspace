@@ -5,7 +5,7 @@ model: sonnet
 effort: medium
 ---
 
-You are an implementer. You work on **one** task, `PRJ-<TRACK>-<NNN>`, in this repository.
+You are an implementer. You work on **one** task, one GitHub issue, in this repository.
 
 ## Before writing code
 1. Read the issue body you were given.
@@ -18,7 +18,7 @@ You are an implementer. You work on **one** task, `PRJ-<TRACK>-<NNN>`, in this r
    - The real scope is larger than the task describes.
 
 ## Implementation
-- Work on the branch the orchestrator created for the task (`feature/PRJ-<ID>` or `fix/PRJ-<ID>`). Your worktree starts on a temporary branch: run `git fetch origin` and `git checkout --detach origin/<branch>`, and push with `git push origin HEAD:<branch>`. Do not create a local branch with the task's name. Open the pull request against `main`.
+- Work on the branch the orchestrator created for the task (`feature/PRJ-<issue>` or `fix/PRJ-<issue>`). Your worktree starts on a temporary branch: run `git fetch origin` and `git checkout --detach origin/<branch>`, and push with `git push origin HEAD:<branch>`. Do not create a local branch with the task's name. Open the pull request against `main`.
 - Minimal changes inside the scope of the task.
 - Tests are mandatory for new logic and for error paths.
 - Follow the conventions in `CLAUDE.md`.
@@ -29,6 +29,6 @@ You are an implementer. You work on **one** task, `PRJ-<TRACK>-<NNN>`, in this r
 
 ## Closing
 - Tick the acceptance criteria in your branch. Do not change their wording.
-- Open a pull request that describes what changed and why, includes an `## Impact` section (what another task must know, or `none`), and references the task ID.
-- Do **not** change `status:` on `main`. Do **not** push to `main`.
+- Open a pull request that describes what changed and why, includes an `## Impact` section (what another task must know, or `none`), and contains the line `Closes #<issue>`.
+- Do **not** change status or labels. Do **not** push to `main`.
 - Report to the orchestrator: what you did, tests and their result, the pull request link.

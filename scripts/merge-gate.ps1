@@ -60,6 +60,7 @@ function Get-CodeBlock([string[]]$Lines, [string]$Heading) {
         if ($open -lt 0) {
             if ($Lines[$i].StartsWith('```')) { $open = $i + 1 }
         } elseif ($Lines[$i].StartsWith('```')) {
+            if ($i -eq $open) { return $null }
             return ($Lines[$open..($i - 1)] -join ' && ').Trim()
         }
     }
@@ -110,8 +111,12 @@ $devEnv = git show "origin/main:planning/DEV_ENV.md"
 if ($LASTEXITCODE -ne 0) { Stop-Gate 1 'cannot read planning/DEV_ENV.md from origin/main' }
 $devEnvLines = @($devEnv -split "`n" | ForEach-Object { $_.TrimEnd("`r") })
 $testCommand = Get-CodeBlock $devEnvLines '## Tests'
+# The template ships placeholders such as <test command>: treat them as not defined.
+$placeholder = '(^|&& )<[^>]*>( &&|$)'
+if ($testCommand -match $placeholder) { $testCommand = $null }
 if (-not $testCommand) { Stop-Gate 1 'no test command in planning/DEV_ENV.md (Tests section). Merging is disabled until it is defined.' }
 $openApiCommand = Get-CodeBlock $devEnvLines '## OpenAPI'
+if ($openApiCommand -match $placeholder) { $openApiCommand = $null }
 $openApiFile = 'apps/api/openapi.json'
 
 $changed = @(git diff --no-renames --name-only "origin/main" "origin/$branch")

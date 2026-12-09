@@ -16,7 +16,7 @@ The single command that runs the whole test suite. It must exit non-zero on fail
 
 ## OpenAPI
 
-The command that regenerates `apps/api/openapi.json` deterministically (sorted keys, no network, no database). The merge gate runs it and fails if the committed file differs.
+The command that regenerates `apps/api/openapi.json` deterministically (sorted keys, no network, no database). The merge gate runs it and fails if the committed file differs. Leave the placeholder only if the project has no API: the gate then skips this check.
 
 ```
 <openapi command>
