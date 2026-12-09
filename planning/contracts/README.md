@@ -16,7 +16,7 @@ Rule for placement: if another app can observe it, or two apps must agree on a v
 
 ## Areas
 
-One file per area, named after the area, for example `orders.md` or `auth.md`. An area file stays under about 200 lines: if it grows past that, split the area. Status is `accepted` or `draft`. A new area starts as a `CONTRACT` issue in `Proposed`, approved by a person. Each file holds states, roles, and the rules specific to that area. Edit in place: history lives in git and in `planning/coordination/decisions.md`, never as amendments inside the file.
+One file per area, named after the area, for example `orders.md` or `auth.md`. An area file stays under about 200 lines: if it grows past that, split the area. Status is `accepted`: an area enters the index only when a person merges its `CONTRACT` task. A new area starts as a `CONTRACT` issue in `Proposed`, approved by a person. A `CONTRACT` task that changes the Global rules names the area `global`. Each file holds states, roles, and the rules specific to that area. Edit in place: history lives in git and in `planning/coordination/decisions.md`, never as amendments inside the file.
 
 | Area | File | Status |
 |---|---|---|

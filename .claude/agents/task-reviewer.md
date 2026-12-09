@@ -20,6 +20,14 @@ You are a reviewer. You are given a task ID, its pull request number, and the co
 5. **Impact:** does the pull request body have an `## Impact` section, and does it describe every effect on data or interfaces used by another task?
 6. **Obvious regressions:** build, lint, broken imports.
 
+## CONTRACT tasks
+
+Tests and the end-to-end check do not apply. Check instead:
+1. The diff touches only `planning/contracts/`.
+2. The area file does not contradict the Global rules or another `accepted` area.
+3. The index lists the area with status `accepted`.
+4. The area file stays under about 200 lines.
+
 ## OpenAPI check (when `apps/api/openapi.json` is in the diff)
 
 1. Does every change in `git diff origin/main...HEAD -- apps/api/openapi.json` come from the task? Indirect changes count, for example a shared DTO. Any change the task does not request means `CHANGES REQUESTED`.

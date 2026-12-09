@@ -26,7 +26,7 @@ A review agent tested the previous version in a scratch repo. The problems it fo
 
 ## 2. Framework decisions still open
 
-1. Contract areas are split by file in `planning/contracts/`. Who executes a `CONTRACT` task is not defined. Proposed: a `critical-worker` writes the file and a person merges it, because of the path rule.
+1. ~~Who executes a `CONTRACT` task.~~ Decided: `critical-worker` writes the area file and the index (status `accepted`), the review is mandatory, and the gate stops at the path rule. The person updates the branch, runs the tests, merges, and writes the `decisions.md` entry. `draft` was removed. `global` names the Global rules. A pull request with `exit=4` is not re-gated.
 2. ~~`decisions.md` is writable by agents and is not in the path rule.~~ Decided: `planning/coordination/**` is in the path rule (`AGENTS.md` and `scripts/merge-gate.ps1`). Approvals stay recorded in `decisions.md`, written by the person who approves. Impact notes moved to an `## Impact` section in the pull request body; dependent tasks read it from the PR that closed each `Depends on` issue.
 3. The gate does not check that the OpenAPI tags match the area index. Proposed: rely on the reviewer for now.
 4. Orphan detection needs a definition of "activity": the newer of the last commit on the branch and the claim comment on the issue.

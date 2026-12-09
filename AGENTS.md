@@ -74,16 +74,24 @@ The branch exists only once a task is claimed. Creating a ref is atomic, so this
 ## Dispatch
 
 Dispatch the implementer for the criticality, with `isolation: "worktree"`, and pass the issue body. Contracts rules:
-- Each issue has a `Contracts:` line: area names from `planning/contracts/README.md`, or `none`. Do not dispatch if it is missing, or if it names an area that is not `accepted` in the index.
+- Each issue has a `Contracts:` line: area names from `planning/contracts/README.md`, or `none`. Do not dispatch if it is missing, or if it names an area that is not `accepted` in the index. A `CONTRACT` task may name the area it creates, or `global` for the Global rules of the index.
 - Prompts to the implementer and the reviewer carry the area names, not file contents. Both read the index and those files from their worktree.
 - A change to `apps/api/openapi.json` touches the areas named by its operations' tags. If the diff changes the API, `none` is invalid.
-- Implementer: if the change needs an undeclared area, a new area, or two rules contradict each other, stop and report. Never create or edit files in `planning/contracts/`.
+- Implementer: if the change needs an undeclared area, a new area, or two rules contradict each other, stop and report. Never create or edit files in `planning/contracts/`, except in a `CONTRACT` task.
 - Reviewer: if the diff touches an undeclared area, return `CHANGES REQUESTED` with `undeclared area: <name>`.
 - If the acceptance criteria need an undeclared area, the orchestrator sets the task `Blocked` and does not count a round.
 
 The implementer works on the claimed branch without creating a local branch for it (`git checkout --detach origin/<branch>`, `git push origin HEAD:<branch>`), makes the change, opens a pull request against `main` that contains `Closes #<issue>`, and reports. It does not change status or labels, and it does not merge.
 
 Claude Code creates agent worktrees under `.claude/worktrees/`, which is git-ignored. Test runners must exclude that folder (see `planning/DEV_ENV.md`). The merge gate uses its own temporary worktree outside the repository.
+
+### CONTRACT tasks
+
+A `CONTRACT` task creates or changes a file in `planning/contracts/`. It is always `crit:critical`, a person approves it before it reaches `Todo`, and `critical-worker` does it.
+
+- The worker edits the area file and the index, with status `accepted`: the human merge is the approval. It needs no tests and no end-to-end check.
+- Review is mandatory. Then the gate stops at the path rule (exit 4).
+- The gate stops before it updates the branch or runs tests. The person who merges first updates the branch with `main` and runs the tests, then merges and appends the entry in `planning/coordination/decisions.md`. To reject the change, the person closes the pull request.
 
 ## Review
 
@@ -107,14 +115,16 @@ For CRITICAL and STANDARD:
 `scripts/merge-gate` is the only path to a merge. The orchestrator runs it from the version on `origin/main`, never from a working tree.
 
 1. Find the latest verdict marker on the pull request. It must be `APPROVED`, or `LIGHT_OK` for a `crit:light` task.
-2. Accept it if its SHA is the current head, or if the head is a merge commit whose first parent is that SHA and whose second parent is an ancestor of `origin/main`.
-3. If the branch is behind `main` with conflicts, the task goes back to the implementer and counts as a round. No merge.
-4. If the branch is behind `main` without conflicts, update it with `main`. Then, on the new head, the gate runs these checks itself. There is no CI to wait for.
+2. Before running any code from the pull request, check the diff against `origin/main`:
+   - If the path rule applies, stop (exit 4) and leave the pull request for a human. Exit 4 does not count as a round. Do not run the gate again on a pull request whose latest gate comment is `exit=4`: list it in the report. The human merges it or closes it.
+   - If a `crit:light` task touches `apps/api/openapi.json` or deletes tests, stop (exit 5) and reclassify it.
+3. Accept the verdict if its SHA is the current head, or if the head is a merge commit whose first parent is that SHA and whose second parent is an ancestor of `origin/main`.
+4. If the branch is behind `main` with conflicts, the task goes back to the implementer and counts as a round. No merge.
+5. If the branch is behind `main` without conflicts, update it with `main`. Then, on the new head, the gate runs these checks itself. There is no CI to wait for.
+   - (a) If `planning/contracts/` changed on `origin/main` after the verdict's SHA (`git log <verdict-sha>..origin/main -- planning/contracts/` is not empty), push the updated head if the update made one, and stop. The new head needs a new review: follow the Review section again automatically, reading the head SHA after the gate's push. The next run passes this check, because the approved head will include the new contracts.
    - (b) Run the test suite with the command in `planning/DEV_ENV.md`. If it fails, stop.
    - (c) Regenerate the OpenAPI file with the command in the OpenAPI section of `planning/DEV_ENV.md`. If `git diff --exit-code -- apps/api/openapi.json` shows changes, stop: the committed file was stale.
-   - (a) If `planning/contracts/` changed on `origin/main` after the verdict's SHA (`git log <verdict-sha>..origin/main -- planning/contracts/` is not empty), push the updated head if the update made one, and stop. The new head needs a new review: follow the Review section again automatically, reading the head SHA after the gate's push. The next run passes this check, because the approved head will include the new contracts.
    - A failure in (b) or (c) sends the task back to the implementer and counts as a round.
-5. Check the path rule. If it applies, stop and leave the pull request for a human.
 6. Merge with `gh pr merge --squash --match-head-commit <head>`. One merge at a time.
 
 ## After merge
@@ -156,10 +166,10 @@ Agents may create issues, but they always start as `Proposed`. The orchestrator 
 
 1. Only the orchestrator writes status, labels, verdict markers, and merges.
 2. Workers push only to their own branch. Nothing reaches `main` except through the merge gate. A hook enforces this (planned).
-3. Accepted contracts change only through a `CONTRACT` task approved by a human, recorded in `planning/coordination/decisions.md`.
+3. Accepted contracts change only through a `CONTRACT` task (see "CONTRACT tasks"), recorded in `planning/coordination/decisions.md`.
 4. Acceptance criteria are never edited to make a task pass. If one is wrong, say so in the pull request.
 5. Scope creep becomes a new issue, created as `Proposed`. The current task is not expanded.
-6. A feature is done only after an end-to-end check, not only a unit test.
+6. A feature is done only after an end-to-end check, not only a unit test. `CONTRACT` tasks are exempt.
 7. Humans intervene only for: `Blocked` tasks, path-rule pull requests, contract changes, approving `Proposed` tasks, and a fix that fails twice.
 
 ## If you are a subagent

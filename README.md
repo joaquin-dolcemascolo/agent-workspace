@@ -46,6 +46,6 @@ Alternative without the script: on GitHub, click "Use this template", then repla
 ## Key conventions
 
 - The `status:` field in a task file is the source of truth, and only the orchestrator writes it, on `main`.
-- Contracts marked `ACCEPTED` change only through a human-approved `CONTRACT` task.
+- Contracts marked `accepted` change only through a human-approved `CONTRACT` task.
 - One pull request per task, on a branch named `feat/PRJ-<ID>-<slug>`.
 - Acceptance criteria are not edited to make a task pass.

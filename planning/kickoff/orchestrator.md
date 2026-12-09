@@ -19,7 +19,7 @@ You are the **orchestrator** of this project. **You do not write product code.**
 - `planning/README.md`, `planning/contracts/`, `planning/GLOSSARY.md`, `planning/DEV_ENV.md`
 - The project board and its open issues
 
-Accepted contracts do not change inside an implementation task. If a task contradicts an accepted contract, stop and record a blocker on the issue.
+Accepted contracts do not change inside an implementation task, except a `CONTRACT` task. If a task contradicts an accepted contract, stop and record a blocker on the issue.
 
 ## Cycle
 
