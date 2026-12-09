@@ -12,7 +12,7 @@
 #   5  criticality mismatch: a crit:light task touches the API file or deletes tests
 #
 # Codes 2 to 5 are also written to the pull request as <!-- gate v1 exit=N --> comments,
-# so the orchestrator can count rounds from GitHub instead of from memory.
+# so the orchestrator reads the outcome from GitHub instead of from memory.
 
 param(
     [Parameter(Mandatory = $true)][int]$Pr,

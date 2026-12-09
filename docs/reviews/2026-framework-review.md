@@ -16,7 +16,7 @@ A review agent tested the previous version in a scratch repo. The problems it fo
 | 6 | Git and gh errors were ignored; a failed `gh pr diff` skipped the path rule (failed open); PR code ran before the path rule. | fixed: path rule and LIGHT checks run before anything is executed, from `origin/main..origin/<branch>` diffs. Git failures stop the gate. |
 | 7 | `worktree add -B` failed when the implementer still had the branch checked out. | fixed: `worktree add --detach`. |
 | 8 | `pwsh` is not installed; the execution policy blocks scripts. | fixed in the header: `powershell -NoProfile -ExecutionPolicy Bypass`. Not run. |
-| 9 | Rounds, freezes and state live only in the session. | partly fixed: codes 2 to 5 are posted as PR comments; the freeze issue is checked. Orphan detection still pending. |
+| 9 | Rounds, freezes and state live only in the session. | partly fixed: codes 2 to 5 are posted as PR comments; the freeze issue is checked. Orphan detection defined in `AGENTS.md` (see section 2, item 4). |
 | 10 | Several documents contradict each other (see section 3). | pending |
 | 11 | Path rule list is closed and shorter than the wording in AGENTS.md. | partly fixed: added several config files. Still a closed list. |
 
@@ -29,10 +29,10 @@ A review agent tested the previous version in a scratch repo. The problems it fo
 1. ~~Who executes a `CONTRACT` task.~~ Decided: `critical-worker` writes the area file and the index (status `accepted`), the review is mandatory, and the gate stops at the path rule. The person updates the branch, runs the tests, merges, and writes the `decisions.md` entry. `draft` was removed. `global` names the Global rules. A pull request with `exit=4` is not re-gated.
 2. ~~`decisions.md` is writable by agents and is not in the path rule.~~ Decided: `planning/coordination/**` is in the path rule (`AGENTS.md` and `scripts/merge-gate.ps1`). Approvals stay recorded in `decisions.md`, written by the person who approves. Impact notes moved to an `## Impact` section in the pull request body; dependent tasks read it from the PR that closed each `Depends on` issue.
 3. The gate does not check that the OpenAPI tags match the area index. Proposed: rely on the reviewer for now.
-4. Orphan detection needs a definition of "activity": the newer of the last commit on the branch and the claim comment on the issue.
-5. Claim errors: the API also returns 422 for invalid refs. Distinguish the "already exists" message from other 422 errors.
-6. Board automations ("PR merged → Done") must be turned off when a project is created. Nothing does that yet.
-7. Budget per task: a standard task can cost three implementations and four or five reviews in the worst case. Proposed: a cap on reviews per task, and a medium-effort reviewer for STANDARD.
+4. ~~Orphan activity.~~ Decided: the newer of the last commit beyond `main` and the claim comment, which now carries a `claim v1` marker. 24 hours. No claim comment: wait one session, then `Blocked`.
+5. ~~Claim errors.~~ Decided: on 422, check whether the branch exists. Yes: taken. No: stop and report.
+6. ~~Board automations.~~ Decided: turn off "Item closed" (web UI only, listed in `README.md`); "Pull request merged" stays on but only moves PR items, which are not on the board. The orchestrator is the only writer of status. An issue closed without a merged PR that closes it becomes `Blocked`. Reconciliation rows are checked top to bottom.
+7. ~~Budget per task.~~ Decided: at most three verdict markers per pull request, any cause; it replaces the "two rounds" rule. The reviewer runs at medium effort for STANDARD, high for CRITICAL.
 8. One GitHub account runs everything, so authorship is not a control. Proposed later: a separate account or a limited token for agents.
 
 ## 3. Known inconsistencies (not fixed)

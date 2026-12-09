@@ -12,13 +12,13 @@ Branching is trunk-based: `main` is the only long-lived branch. Versions are mar
 | `critical-worker` | Contracts, auth, state machines, migrations, security, CI/build config, P0 tasks that block others | Subagent |
 | `standard-worker` | P0/P1 features and normal chores | Subagent |
 | `light-worker` | P2 work, docs, renames, bounded cleanup, non-security config | Subagent |
-| `task-reviewer` | Reviews a pull request and returns a verdict as text. Does not publish, does not merge. | Subagent |
+| `task-reviewer` | Reviews a pull request and returns a verdict as text. Does not publish, does not merge. | Subagent: effort high for CRITICAL, medium for STANDARD |
 
 ## State
 
 - Each task is a GitHub issue. The issue body holds context, scope, acceptance criteria, and `Depends on: #N`.
 - Status is the **Status** field of the project board: `Proposed`, `Todo`, `In progress`, `In review`, `Blocked`, `Done`.
-- The orchestrator resolves field and option IDs by name at session start (`gh project field-list`). Built-in project automations stay off, so the orchestrator is the only writer.
+- The orchestrator resolves field and option IDs by name at session start (`gh project field-list`). The orchestrator is the only writer of status. Of the project's two default automations, "Item closed" is turned off when the project is created (web UI only): otherwise a task a person discards becomes `Done` and unblocks the tasks that depend on it. "Pull request merged" can stay on: it only moves pull request items, and pull requests are not added to the board.
 - Criticality is a label on the issue: `crit:light`, `crit:standard`, `crit:critical`.
 - Git and GitHub hold the facts. Status is reconciled from the facts at session start.
 
@@ -29,12 +29,13 @@ Branching is trunk-based: `main` is the only long-lived branch. Versions are mar
 | PR merged | `Done` (close the issue if still open) |
 | PR open, valid verdict for its head | `In review` (ready for the gate) |
 | PR open, no valid verdict | `In review` |
-| Branch exists, no PR, activity within 24 h | `In progress` |
-| Branch exists, no PR, no activity for 24 h | Orphan (see below) |
 | PR closed without merge | `Blocked`, with a comment |
+| Issue closed, and no merged PR closes it (not the `Freeze` issue) | `Blocked`, with a comment (the task was discarded) |
+| Branch exists, no PR, last activity within 24 h | `In progress` |
+| Branch exists, no PR, last activity older than 24 h | Orphan (see Orphans) |
 | No branch | `Todo` |
 
-Reconciliation only moves status forward in this table. It never changes `Proposed`, `Blocked`, or `Done`. Once `Done`, a task stays `Done`.
+Rows are checked top to bottom; the first match wins. Reconciliation never changes `Proposed`, `Blocked`, or `Done`. Once `Done`, a task stays `Done`. The only backward move is releasing an orphan (see Orphans).
 
 ## Criticality
 
@@ -62,12 +63,12 @@ If all answers are **no**: STANDARD for P0/P1 work, LIGHT for P2 work, docs, ren
 After picking a task, the orchestrator creates its branch through the API:
 
 ```
-gh api repos/{owner}/{repo}/git/refs -f ref=refs/heads/feature/<PREFIX>-<issue> -f sha=<main sha>
+gh api repos/{owner}/{repo}/git/refs -f ref=refs/heads/feature/PRJ-<issue> -f sha=<main sha>
 ```
 
 - Use `fix/` instead of `feature/` for fix tasks.
-- If the API answers 422, the branch already exists, so the task is taken. Skip it.
-- If it succeeds, set the status to `In progress` and comment on the issue with the session ID.
+- If the API answers 422, check whether the branch exists: `gh api repos/{owner}/{repo}/branches/<branch>`. If it exists, the task is taken: skip it. If it does not, the error is something else (for example, an invalid name): stop and report it.
+- If it succeeds, set the status to `In progress` and comment on the issue. The first line of the comment is `<!-- claim v1 branch=<branch> -->`, followed by the session ID.
 
 The branch exists only once a task is claimed. Creating a ref is atomic, so this works even with more than one session.
 
@@ -79,7 +80,7 @@ Dispatch the implementer for the criticality, with `isolation: "worktree"`, and 
 - A change to `apps/api/openapi.json` touches the areas named by its operations' tags. If the diff changes the API, `none` is invalid.
 - Implementer: if the change needs an undeclared area, a new area, or two rules contradict each other, stop and report. Never create or edit files in `planning/contracts/`, except in a `CONTRACT` task.
 - Reviewer: if the diff touches an undeclared area, return `CHANGES REQUESTED` with `undeclared area: <name>`.
-- If the acceptance criteria need an undeclared area, the orchestrator sets the task `Blocked` and does not count a round.
+- If the acceptance criteria need an undeclared area, the orchestrator sets the task `Blocked`.
 
 The implementer works on the claimed branch without creating a local branch for it (`git checkout --detach origin/<branch>`, `git push origin HEAD:<branch>`), makes the change, opens a pull request against `main` that contains `Closes #<issue>`, and reports. It does not change status or labels, and it does not merge.
 
@@ -101,14 +102,16 @@ Before the review, the orchestrator checks the diff of that SHA. If a LIGHT task
 
 For CRITICAL and STANDARD:
 
-1. The orchestrator dispatches `task-reviewer` with `isolation: "worktree"`, passing the issue body, the area names, and the SHA.
+1. The orchestrator dispatches `task-reviewer` with `isolation: "worktree"`, passing the issue body, the area names, and the SHA. For a STANDARD task it sets `effort: "medium"` on the dispatch; a CRITICAL task keeps the reviewer's default (high).
 2. The reviewer returns `APPROVED` or `CHANGES REQUESTED` and the list of issues as `file:line`. If it could not check out the SHA, it returns no verdict: dispatch it once more, and if it fails again, set the task `Blocked`.
 3. The orchestrator publishes the verdict as a comment on the pull request, with this marker as the first line:
 
    `<!-- verdict v1 sha=<40-hex> result=APPROVED|CHANGES_REQUESTED|LIGHT_OK -->`
 
    Only the orchestrator writes this marker. The gate accepts `LIGHT_OK` only for `crit:light` tasks, and `APPROVED` only for the others.
-4. On `CHANGES REQUESTED`, the same implementer works on the same branch. **Two rounds at most.** If the task is still not approved after round two, it becomes `Blocked` with a comment.
+4. On `CHANGES REQUESTED`, the same implementer works on the same branch, and this section starts again on the new head.
+
+**Review budget:** at most three verdict markers per pull request, counting `APPROVED`, `CHANGES_REQUESTED`, and `LIGHT_OK` written by the orchestrator's account. Every new verdict counts, whatever the cause: changes requested, a gate failure, or a contract change on `main`. When a fourth verdict would be needed, the task becomes `Blocked` with a comment.
 
 ## Merge gate
 
@@ -116,15 +119,15 @@ For CRITICAL and STANDARD:
 
 1. Find the latest verdict marker on the pull request. It must be `APPROVED`, or `LIGHT_OK` for a `crit:light` task.
 2. Before running any code from the pull request, check the diff against `origin/main`:
-   - If the path rule applies, stop (exit 4) and leave the pull request for a human. Exit 4 does not count as a round. Do not run the gate again on a pull request whose latest gate comment is `exit=4`: list it in the report. The human merges it or closes it.
+   - If the path rule applies, stop (exit 4) and leave the pull request for a human. Do not run the gate again on a pull request whose latest gate comment is `exit=4`: list it in the report. The human merges it or closes it.
    - If a `crit:light` task touches `apps/api/openapi.json` or deletes tests, stop (exit 5) and reclassify it.
 3. Accept the verdict if its SHA is the current head, or if the head is a merge commit whose first parent is that SHA and whose second parent is an ancestor of `origin/main`.
-4. If the branch is behind `main` with conflicts, the task goes back to the implementer and counts as a round. No merge.
+4. If the branch is behind `main` with conflicts, the task goes back to the implementer. No merge. The new head needs a new verdict (see Review budget).
 5. If the branch is behind `main` without conflicts, update it with `main`. Then, on the new head, the gate runs these checks itself. There is no CI to wait for.
    - (a) If `planning/contracts/` changed on `origin/main` after the verdict's SHA (`git log <verdict-sha>..origin/main -- planning/contracts/` is not empty), push the updated head if the update made one, and stop. The new head needs a new review: follow the Review section again automatically, reading the head SHA after the gate's push. The next run passes this check, because the approved head will include the new contracts.
    - (b) Run the test suite with the command in `planning/DEV_ENV.md`. If it fails, stop.
    - (c) Regenerate the OpenAPI file with the command in the OpenAPI section of `planning/DEV_ENV.md`. If `git diff --exit-code -- apps/api/openapi.json` shows changes, stop: the committed file was stale.
-   - A failure in (b) or (c) sends the task back to the implementer and counts as a round.
+   - A failure in (b) or (c) sends the task back to the implementer. The new head needs a new verdict (see Review budget).
 6. Merge with `gh pr merge --squash --match-head-commit <head>`. One merge at a time.
 
 ## After merge
@@ -143,10 +146,13 @@ Migrations are always CRITICAL. They move forward only, in two steps (expand, th
 
 ## Orphans
 
-A task is orphaned when its branch exists, there is no pull request, and nothing has happened for 24 hours.
+**Last activity** is the newer of two dates: the last commit on the branch beyond `main`, and the claim comment (the orchestrator's comment with the `claim v1` marker). The claim date comes from GitHub; commit dates come from the client and may be slightly off.
 
-- If the branch has no commits beyond `main`: the orchestrator deletes the branch and sets the status to `Todo`.
-- If the branch has commits or a pull request: the orchestrator sets `Blocked` with a comment. A human decides, because the work may be valuable.
+A task is orphaned when its branch exists, there is no pull request, and its last activity is older than 24 hours.
+
+- If the issue has no claim comment, another session may be claiming it right now. Comment `<!-- orphan-seen v1 branch=<branch> -->` and do nothing else. At a later session start, if that comment is older than 24 hours and there is still no claim comment, set `Blocked` with a comment.
+- If the branch has no commits beyond `main`: delete the branch and set the status to `Todo`.
+- If the branch has commits: set `Blocked` with a comment. A human decides, because the work may be valuable.
 
 ## Session start
 
