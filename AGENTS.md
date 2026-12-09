@@ -30,7 +30,7 @@ Branching is trunk-based: `main` is the only long-lived branch. Versions are mar
 | PR open, valid verdict for its head | `In review` (ready for the gate) |
 | PR open, no valid verdict | `In review` |
 | PR closed without merge | `Blocked`, with a comment |
-| Issue closed, and no merged PR closes it (not the `Freeze` issue) | `Blocked`, with a comment (the task was discarded) |
+| Issue closed, and no merged PR closes it (only task issues; not a `Freeze` issue) | `Blocked`, with a comment (the task was discarded) |
 | Branch exists, no PR, last activity within 24 h | `In progress` |
 | Branch exists, no PR, last activity older than 24 h | Orphan (see Orphans) |
 | No branch | `Todo` |
@@ -134,7 +134,7 @@ For CRITICAL and STANDARD:
 
 - Set the status to `Done`. The `Closes #N` reference closes the issue.
 - If `planning/DEV_ENV.md` defines a smoke URL, check the production `/version` endpoint until it reports the merged SHA, then run the smoke test.
-- If the smoke test fails: freeze merges (comment on the pinned `Freeze` issue), create a CRITICAL `fix/` task with the failure output, and notify the human. **There is no automatic revert.**
+- If the smoke test fails: freeze merges by opening an issue titled `Freeze` (the gate refuses to merge while one is open; a person closes it to unfreeze), create a CRITICAL `fix/` task with the failure output, and notify the human. **There is no automatic revert.**
 
 ## Failing main
 
