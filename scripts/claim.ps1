@@ -11,7 +11,7 @@ param(
 $ErrorActionPreference = 'Continue'
 # gh output is decoded with the console encoding; UTF-8 keeps the body hash equal to the gate's.
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
-function Stop-Script([int]$Code, [string]$Message) { Write-Host "claim: $Message"; exit $Code }
+function Stop-Script([int]$Code, [string]$Message) { Write-Host "claim: $Message"; Write-Host "claim: exit=$Code"; exit $Code }
 
 $repo = "$(gh repo view --json nameWithOwner --jq .nameWithOwner)".Trim()
 $branch = $(if ($Fix) { 'fix' } else { 'feature' }) + "/PRJ-$Issue"
@@ -36,4 +36,5 @@ if ($LASTEXITCODE -ne 0) { Stop-Script 1 'cannot post the claim comment' }
 & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'set-status.ps1') -Issue $Issue -Status 'In progress' | Out-Host
 if ($LASTEXITCODE -ne 0) { Stop-Script 1 'branch and comment created, but the status was not set' }
 Write-Host "claim: #$Issue claimed on $branch"
+Write-Host "claim: exit=0"
 exit 0

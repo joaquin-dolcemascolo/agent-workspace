@@ -17,6 +17,9 @@ $bodyFile = Join-Path $env:TEMP ('verdict-' + [guid]::NewGuid().ToString('N') + 
 gh pr comment $Pr --body-file $bodyFile | Out-Null
 $code = $LASTEXITCODE
 Remove-Item -LiteralPath $bodyFile -Force
-if ($code -ne 0) { Write-Host 'post-verdict: gh pr comment failed'; exit 1 }
+if ($code -ne 0) { Write-Host 'post-verdict: gh pr comment failed'; Write-Host 'post-verdict: exit=1'; exit 1 }
 Write-Host "post-verdict: $Result for $Sha on PR $Pr"
+# Delete the notes only after a successful post, so a failed one can be retried.
+if ($NotesFile) { Remove-Item -LiteralPath $NotesFile -Force -ErrorAction SilentlyContinue }
+Write-Host "post-verdict: exit=0"
 exit 0

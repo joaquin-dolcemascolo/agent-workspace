@@ -77,3 +77,4 @@ try {
 Write-Host "Project created at $target"
 Write-Host "Board: $($project.url)"
 Write-Host 'Manual step: on the board, open Workflows and turn off "Item closed" (web UI only).'
+Write-Host "Before any agent runs: open claude once in $target and accept the trust dialog. Until then Claude Code ignores the allow rules in .claude/settings.json."

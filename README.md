@@ -40,10 +40,11 @@ Alternative without the script: on GitHub, click "Use this template", then repla
 
 ## Using it
 
-1. On the project board, open Workflows and turn off "Item closed". This can only be done in the web UI.
-2. **Bootstrap:** start the architect with `planning/kickoff/architect.md`, in bootstrap mode. Together you decide the stack and write `planning/ARCHITECTURE.md`; the architect opens one pull request with the skeleton (apps, `DEV_ENV.md`, first contracts) and drafts the first issues as `Proposed`. You review the skeleton and say OK in the session; the architect merges it. Then you move the first issues to `Todo`.
-3. Start the orchestrator with the command in `planning/kickoff/orchestrator.md`. It classifies tasks, dispatches subagents in isolated worktrees, reviews, and merges. Humans intervene only in the cases listed in `AGENTS.md`.
-4. **Changing the architecture later:** start the architect again, in change mode, and say what should change. It proposes options, updates `planning/ARCHITECTURE.md` in a pull request it merges after your OK, and writes the migration as `Proposed` issues.
+1. Open a terminal in the project folder, run `claude` once, accept the trust dialog, and exit. `claude -p` never shows this dialog, and until the folder is trusted Claude Code ignores the allow rules in `.claude/settings.json` (ask and deny rules still apply), so agents can run almost nothing. See [Project allow rules and workspace trust](https://code.claude.com/docs/en/permissions#project-allow-rules-and-workspace-trust).
+2. On the project board, open Workflows and turn off "Item closed". This can only be done in the web UI.
+3. **Bootstrap:** start the architect with `planning/kickoff/architect.md`, in bootstrap mode. Together you decide the stack and write `planning/ARCHITECTURE.md`; the architect opens one pull request with the skeleton (apps, `DEV_ENV.md`, first contracts) and drafts the first issues as `Proposed`. You review the skeleton and say OK in the session; the architect merges it. Then you move the first issues to `Todo`.
+4. Start the orchestrator with the command in `planning/kickoff/orchestrator.md`. It classifies tasks, dispatches subagents in isolated worktrees, reviews, and merges. Humans intervene only in the cases listed in `AGENTS.md`.
+5. **Changing the architecture later:** start the architect again, in change mode, and say what should change. It proposes options, updates `planning/ARCHITECTURE.md` in a pull request it merges after your OK, and writes the migration as `Proposed` issues.
 
 ## Key conventions
 

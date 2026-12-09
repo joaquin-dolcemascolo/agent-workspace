@@ -8,7 +8,7 @@ param(
 )
 
 $ErrorActionPreference = 'Continue'
-function Stop-Script([string]$Message) { Write-Host "set-status: $Message"; exit 1 }
+function Stop-Script([string]$Message) { Write-Host "set-status: $Message"; Write-Host "set-status: exit=1"; exit 1 }
 
 $repo = gh repo view --json nameWithOwner,projectsV2 | ConvertFrom-Json
 if ($LASTEXITCODE -ne 0) { Stop-Script 'gh repo view failed' }
@@ -26,4 +26,5 @@ if ($LASTEXITCODE -ne 0 -or -not $itemId) { Stop-Script "cannot add issue #$Issu
 gh project item-edit --id $itemId --project-id $project.id --field-id $field.id --single-select-option-id $option.id | Out-Null
 if ($LASTEXITCODE -ne 0) { Stop-Script 'gh project item-edit failed' }
 Write-Host "set-status: #$Issue is now $Status"
+Write-Host "set-status: exit=0"
 exit 0

@@ -18,8 +18,9 @@ for ($i = $start + 1; $start -ge 0 -and $i -lt $lines.Count; $i++) {
         break
     }
 }
-if (-not $command -or $command -match '(^|&& )<[^>]*>( &&|$)') { Write-Host 'run-tests: no test command in planning/DEV_ENV.md'; exit 1 }
+if (-not $command -or $command -match '(^|&& )<[^>]*>( &&|$)') { Write-Host 'run-tests: no test command in planning/DEV_ENV.md'; Write-Host 'run-tests: exit=1'; exit 1 }
 
 Push-Location $root
 try { & cmd /c $command | Out-Host; $code = $LASTEXITCODE } finally { Pop-Location }
+Write-Host "run-tests: exit=$code"
 exit $code

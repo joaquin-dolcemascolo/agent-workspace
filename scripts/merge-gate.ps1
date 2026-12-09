@@ -122,7 +122,7 @@ if ($prInfo.baseRefName -ne 'main') { Stop-Gate 1 "PR $Pr does not target main" 
 if ($prInfo.isCrossRepository) { Stop-Gate 1 "PR $Pr comes from a fork" }
 if ($prInfo.isDraft) { Stop-Gate 1 "PR $Pr is a draft" }
 $closes = @($prInfo.closingIssuesReferences | ForEach-Object { $_.number })
-if ($closes -notcontains $Issue) { Stop-Gate 1 "PR $Pr does not close issue #$Issue" }
+if ($closes.Count -ne 1 -or $closes[0] -ne $Issue) { Stop-Gate 1 "PR $Pr must close exactly issue #$Issue" }
 
 $frozen = gh issue list --search 'Freeze in:title state:open' --json number --jq '.[].number'
 if ($frozen) { Stop-Gate 1 'merges are frozen (open Freeze issue)' }
@@ -310,7 +310,11 @@ try {
 
 # After a push GitHub recomputes mergeability for a few seconds; merging before that fails.
 for ($attempt = 1; $attempt -le 30; $attempt++) {
-    $state = gh pr view $Pr --json headRefOid,mergeable | ConvertFrom-Json
+    $state = gh pr view $Pr --json headRefOid,mergeable,baseRefName,closingIssuesReferences | ConvertFrom-Json
+    # The pull request can be edited while the tests run: check its base and closing issue again.
+    if ($state.baseRefName -ne 'main') { Stop-Gate 1 "PR $Pr no longer targets main" }
+    $closesNow = @($state.closingIssuesReferences | ForEach-Object { $_.number })
+    if ($closesNow.Count -ne 1 -or $closesNow[0] -ne $Issue) { Stop-Gate 1 "PR $Pr must close exactly issue #$Issue" }
     if ($state.headRefOid -eq $finalHead -and $state.mergeable -eq 'MERGEABLE') { break }
     if ($state.mergeable -eq 'CONFLICTING') { Stop-Gate 2 'GitHub reports conflicts with main: send the task back to the implementer' }
     Start-Sleep -Seconds 2

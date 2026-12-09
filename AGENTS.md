@@ -72,13 +72,15 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/claim.ps1 -Issue <is
 
 The script creates the branch `feature/PRJ-<issue>` (or `fix/PRJ-<issue>`) from `main` through the API. Creating a ref is atomic, so this works even with more than one session. Then it comments on the issue with `<!-- claim v1 branch=<branch> body-sha256=<hash> -->` and the session ID (the hash of the issue body lets the gate tell if the approved text changed later), and sets the status to `In progress`.
 
-- Exit 0: claimed. Exit 10: the branch already exists, the task is taken: skip it. Exit 1: any other error: stop and report it.
+- Exit 0: claimed. Exit 10: the branch already exists, the task is taken: skip it. Exit 1: any other error: stop and report it. The code is in the script's last line (see Helper scripts).
 
 ## Helper scripts and permissions
 
 Board status, verdicts, claims, tests, and the gate go through scripts in `scripts/`, run as `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/<name>.ps1 ...`: `claim.ps1`, `set-status.ps1 -Issue <n> -Status "<name>"`, `post-verdict.ps1 -Pr <n> -Sha <sha> -Result <result>`, `run-tests.ps1`, and `gate.ps1 -Pr <n> -Issue <n>`. Use them instead of writing the same steps by hand.
 
-`.claude/settings.json` allows these scripts, the `git` and `gh` subcommands agents need, and file edits. It asks before `gh api`, `gh pr merge`, and edits to `scripts/` or `.claude/`, and denies the usual forms of pushing to `main` or force-pushing. In a non-interactive run (`claude -p`) an ask is denied. These rules are a brake, not a security boundary: one account runs everything. The architect adds the stack's commands (for example `node`, `npm`) to the allow list in the skeleton.
+Run them from the Bash tool, one command per call: in our tests, Claude Code's PowerShell tool refused to start a nested `powershell`, and compound commands such as `...; echo $?` were refused. Each script prints `<name>: exit=<code>` as its last line: read the result from there. No `exit=` line means exit 1 (for example, a wrong parameter). If the output is too long to show, the last line is in the file the Bash tool saves.
+
+`.claude/settings.json` allows these scripts, the `git` and `gh` subcommands agents need, and file edits. It asks before `gh api`, `gh pr merge`, and edits to `scripts/` or `.claude/`, and denies the usual forms of pushing to `main` or force-pushing, changing a pull request's base, and `--upload-pack`. In a non-interactive run (`claude -p`) an ask is denied. These rules are a brake, not a security boundary: one account runs everything (for example, any agent can change `crit:*` labels with `gh issue edit`, and the gate trusts them). The architect adds the stack's commands (for example `node`, `npm`) to the allow list in the skeleton.
 
 ## Dispatch
 
@@ -90,9 +92,9 @@ Dispatch the implementer for the criticality, with `isolation: "worktree"`, and 
 - Reviewer: if the diff touches an undeclared area, return `CHANGES REQUESTED` with `undeclared area: <name>`.
 - If the acceptance criteria need an undeclared area, the orchestrator sets the task `Blocked`.
 
-The implementer works on the claimed branch without creating a local branch for it (`git checkout --detach origin/<branch>`, `git push origin HEAD:<branch>`), makes the change, opens a pull request against `main` that contains `Closes #<issue>`, and reports. It does not change status or labels, and it does not merge.
+The implementer works on the claimed branch without creating a local branch for it (`git checkout --detach origin/<branch>`, `git push origin HEAD:<branch>`), makes the change, opens a pull request against `main` that contains `Closes #<issue>` (and closes no other issue), and reports. If the orchestrator gives a pull request number (a fix round), the implementer pushes to that branch and opens no new pull request; it fixes the body with `gh pr edit` if needed, and resolves conflicts by merging `origin/main`, never by rebasing. It does not change status or labels, and it does not merge.
 
-Claude Code creates agent worktrees under `.claude/worktrees/`, which is git-ignored. Test runners must exclude that folder (see `planning/DEV_ENV.md`). The merge gate uses its own temporary worktree outside the repository.
+Agents write scratch files (such as verdict notes) under `.agent-tmp/`, which is git-ignored. Claude Code creates agent worktrees under `.claude/worktrees/`, which is git-ignored. Test runners must exclude that folder (see `planning/DEV_ENV.md`). The merge gate uses its own temporary worktree outside the repository.
 
 ### CONTRACT tasks
 
@@ -113,12 +115,12 @@ For CRITICAL and STANDARD:
 
 1. The orchestrator dispatches `task-reviewer` with `isolation: "worktree"`, passing the issue body, the area names, the pull request number, and the SHA. For a STANDARD task it sets `effort: "medium"` on the dispatch; a CRITICAL task keeps the reviewer's default (high).
 2. The reviewer returns `APPROVED` or `CHANGES REQUESTED` and the list of issues as `file:line`. If it could not check out the SHA, it returns no verdict: dispatch it once more, and if it fails again, set the task `Blocked`.
-3. The orchestrator publishes the verdict with `scripts/post-verdict.ps1` (the reviewer's list goes in `-NotesFile`). The comment starts with this marker:
+3. The orchestrator publishes the verdict with `scripts/post-verdict.ps1` (the reviewer's list goes in `-NotesFile`, written to `.agent-tmp/verdict-<pr>.md` in the orchestrator's checkout; the script deletes it after a successful post). The comment starts with this marker:
 
    `<!-- verdict v1 sha=<40-hex> result=APPROVED|CHANGES_REQUESTED|LIGHT_OK -->`
 
    Only the orchestrator writes this marker. The gate accepts `LIGHT_OK` only for `crit:light` tasks, and `APPROVED` only for the others.
-4. On `CHANGES REQUESTED`, the same implementer works on the same branch, and this section starts again on the new head.
+4. On `CHANGES REQUESTED`, dispatch a **new** implementer for the task's current criticality, with `isolation: "worktree"`, passing the issue body, the pull request number, and the reviewer's list. Never resume an earlier subagent (for example with SendMessage): Claude Code may already have removed its worktree, and in our tests a resumed worker ran in the main checkout. Then this section starts again on the new head.
 
 **Review budget:** at most three verdict markers per pull request, counting `APPROVED`, `CHANGES_REQUESTED`, and `LIGHT_OK` written by the orchestrator's account. Every new verdict counts, whatever the cause: changes requested, a gate failure, or a contract change on `main`. When a fourth verdict would be needed, the task becomes `Blocked` with a comment.
 
@@ -128,16 +130,16 @@ For CRITICAL and STANDARD:
 
 1. Find the latest verdict marker on the pull request. It must be `APPROVED`, or `LIGHT_OK` for a `crit:light` task.
 2. Before running any code from the pull request, check the diff against `origin/main`:
-   - If tier 1 applies, or a tier 2 check fails, stop (exit 4) and leave the pull request for a human. If tier 2 applies to a task that is not `crit:critical`, stop (exit 5) and reclassify it. Do not run the gate again on a pull request whose latest gate comment is `exit=4`: list it in the report. The human merges it or closes it.
+   - If tier 1 applies, or a tier 2 check fails, stop (exit 4) and leave the pull request for a human; the task stays `In review`. If tier 2 applies to a task that is not `crit:critical`, stop (exit 5) and reclassify it. Do not run the gate again on a pull request whose latest gate comment is `exit=4`: list it in the report. The human merges it or closes it.
    - If a `crit:light` task touches `apps/api/openapi.json` or deletes tests, stop (exit 5) and reclassify it.
 3. Accept the verdict if its SHA is the current head, or if every commit after it that is not on `main` is a clean merge (two parents, and exactly the tree git produces from them). This covers branches the gate already updated with `main` once or more.
-4. If the branch is behind `main` with conflicts, the task goes back to the implementer. No merge. The new head needs a new verdict (see Review budget).
+4. If the branch is behind `main` with conflicts, the task goes back to the implementer (a new one, as in Review step 4, passing the gate's comment instead of a reviewer's list). No merge. The new head needs a new verdict (see Review budget).
 5. If the branch is behind `main` without conflicts, update it with `main`. Then, on the new head, the gate runs these checks itself. There is no CI to wait for.
    - (a) If `planning/contracts/` changed on `origin/main` after the verdict's SHA (`git log <verdict-sha>..origin/main -- planning/contracts/` is not empty), push the updated head if the update made one, and stop. The new head needs a new review: follow the Review section again automatically, reading the head SHA after the gate's push. The next run passes this check, because the approved head will include the new contracts.
    - (b) Run the test suite with the command in `planning/DEV_ENV.md`. If it fails, stop.
    - (c) Regenerate the OpenAPI file with the command in the OpenAPI section of `planning/DEV_ENV.md` (skipped if that section still holds only the placeholder). If `git diff --exit-code -- apps/api/openapi.json` shows changes, stop: the committed file was stale.
-   - A failure in (b) or (c) sends the task back to the implementer. The new head needs a new verdict (see Review budget).
-6. Merge with `gh pr merge --squash --match-head-commit <head>`. One merge at a time.
+   - A failure in (b) or (c) sends the task back to the implementer (a new one, as in Review step 4, passing the gate's comment). The new head needs a new verdict (see Review budget).
+6. Check again that the pull request targets `main` and closes exactly the task's issue, then merge with `gh pr merge --squash --match-head-commit <head>`. One merge at a time.
 
 ## After merge
 
@@ -171,11 +173,15 @@ A task is orphaned when its branch exists, there is no pull request, and its las
 4. Resolve the project's field and option IDs by name.
 5. Reconcile the board from the facts (table above).
 6. Release or block orphans.
-7. Pick tasks: status `Todo`, every `Depends on` issue is `Done`, no `Proposed` tasks, and no `ARCH` tasks.
+7. Pick tasks: status `Todo`, every `Depends on` issue is `Done`, no `feature/PRJ-<issue>` or `fix/PRJ-<issue>` branch on `origin` (after `git fetch --prune`), no `Proposed` tasks, and no `ARCH` tasks.
 
 ## Proposed tasks
 
 Agents may create issues, but they always add them to the board with Status `Proposed` (an issue with an empty Status would be reconciled to `Todo`). The orchestrator never takes a `Proposed` task. A human moves it to `Todo`.
+
+## Unblocking a task
+
+Reconciliation never changes `Blocked`. To send a blocked task back to work, a person moves it to `Todo`, reopens the issue if it was closed, and then either deletes its branch (`git push origin --delete <branch>`: the next claim starts from `main`) or, to keep the work on it, opens a pull request from that branch (the next session reviews it). Otherwise the leftover branch makes the task look taken.
 
 ## Architecture
 

@@ -8,6 +8,9 @@ Thumbs.db
 .claude/settings.local.json
 .claude/worktrees/
 
+# Scratch files of agents (verdict notes)
+.agent-tmp/
+
 # Common dependencies and build output (adjust per project)
 node_modules/
 target/

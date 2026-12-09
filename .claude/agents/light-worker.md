@@ -13,5 +13,5 @@ You are an implementer. You work on **one** task, one GitHub issue, in this repo
 3. Work on the branch the orchestrator created for the task (`feature/PRJ-<issue>` or `fix/PRJ-<issue>`). Your worktree starts on a temporary branch: run `git fetch origin` and `git checkout --detach origin/<branch>`, and push with `git push origin HEAD:<branch>`. Do not create a local branch with the task's name. Open the pull request against `main`.
 4. Tick the acceptance criteria in your branch, without changing their wording.
 5. Run the test suite before you finish. Report the result.
-6. Open a pull request that describes the change, includes an `## Impact` section (usually `none`), and contains the line `Closes #<issue>`.
+6. **Fix round:** if the orchestrator gives you a pull request number, push to that pull request's branch and do not open a new one. Fix its body with `gh pr edit` if needed (never change its base). Resolve conflicts by merging `origin/main`, never by rebasing. Otherwise, open a pull request that describes the change, includes an `## Impact` section (usually `none`), and contains the line `Closes #<issue>`.
 7. Do **not** change status or labels. Do **not** push to `main`.
