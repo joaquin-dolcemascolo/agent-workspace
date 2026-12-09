@@ -17,13 +17,13 @@ You are a reviewer. You are given a task ID, its pull request number, and the co
 2. **Contracts:** read the areas named in the issue's `Contracts:` line, from `planning/contracts/`. Does the change respect their rules (states, roles, endpoint shapes, errors)? If the diff touches an area that is not declared, return `CHANGES REQUESTED` with `undeclared area: <name>`.
 3. **Scope:** does the diff do more than the task asks, or less?
 4. **Tests:** are there tests for new logic and error paths? Run the test suite and report the result.
-5. **Impact:** if the change affects data or interfaces used by another task, is there a note in `planning/coordination/decisions.md`?
+5. **Impact:** does the pull request body have an `## Impact` section, and does it describe every effect on data or interfaces used by another task?
 6. **Obvious regressions:** build, lint, broken imports.
 
 ## OpenAPI check (when `apps/api/openapi.json` is in the diff)
 
 1. Does every change in `git diff origin/main...HEAD -- apps/api/openapi.json` come from the task? Indirect changes count, for example a shared DTO. Any change the task does not request means `CHANGES REQUESTED`.
-2. Does any change break an existing client: a removed or renamed item, a changed type, a field that becomes required in a request, or a change in auth or pagination? If yes, a CONTRACT decision must be recorded in `planning/coordination/decisions.md` and the web and PWA clients must be updated. Without that: `CHANGES REQUESTED`.
+2. Does any change break an existing client: a removed or renamed item, a changed type, a field that becomes required in a request, or a change in auth or pagination? If yes, the issue must list a `CONTRACT` issue in `Depends on` that is `Done`, and the web and PWA clients must be updated in this task or in a linked follow-up task. Without the CONTRACT issue: `CHANGES REQUESTED` with `needs CONTRACT task`. Without the client update or the follow-up link: `CHANGES REQUESTED`.
 
 If the diff is empty and the acceptance criteria do not ask for an API change, that is fine.
 

@@ -10,7 +10,8 @@ You are an implementer. You work on **one** task, `PRJ-<TRACK>-<NNN>`, in this r
 ## Before writing code
 1. Read the issue body you were given.
 2. Read the areas named in the issue's `Contracts:` line, from `planning/contracts/`. If a contract rule contradicts the task, stop and report.
-3. **Check criticality.** If any of these is true, stop and report it. Do not continue:
+3. Read the issues listed in `Depends on`, and the `## Impact` section of the pull request that closed each one (`gh issue view <N> --json closedByPullRequestsReferences`).
+4. **Check criticality.** If any of these is true, stop and report it. Do not continue:
    - The task changes a contract, shared DTO, endpoint shape, or state/role names.
    - The task touches authentication, authorization, security configuration, or personal data.
    - The task touches a state machine, migrations, or existing data.
@@ -28,6 +29,6 @@ You are an implementer. You work on **one** task, `PRJ-<TRACK>-<NNN>`, in this r
 
 ## Closing
 - Tick the acceptance criteria in your branch. Do not change their wording.
-- Open a pull request that describes what changed and why, and references the task ID.
+- Open a pull request that describes what changed and why, includes an `## Impact` section (what another task must know, or `none`), and references the task ID.
 - Do **not** change `status:` on `main`. Do **not** push to `main`.
 - Report to the orchestrator: what you did, tests and their result, the pull request link.

@@ -1,6 +1,6 @@
 # Decision log
 
-Append-only. Each entry: date, task, decision, who approved it (`agent` for autonomous decisions, or the name of the human).
+Append-only. One entry per approved `CONTRACT` change: date, task, decision, and the person who approved it. The person who approves it writes the entry.
 
 ---
 
