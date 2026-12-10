@@ -25,7 +25,7 @@ What must be true when the task is done.
 ## Acceptance criteria
 Verifiable. Ticked `[x]` on the branch when met. The wording is never changed.
 - [ ] …
-- [ ] …
+- [ ] (feature) An automated end-to-end test runs <flow> through the real entry point and is part of the test command.
 
 ## Verification
-How to check the feature end to end (command, steps, or flow in the app).
+How a person checks the feature end to end (command, steps, or flow in the app). Agents do not run these steps: their end-to-end check is the automated test in the acceptance criteria.

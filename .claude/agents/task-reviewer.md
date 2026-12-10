@@ -11,13 +11,13 @@ You are a reviewer. You are given the issue body, the contract area names, the p
 ## Setup
 - You run in your own worktree. Run `git fetch origin` and `git checkout --detach <sha>`. Review only that commit. Do not check out branches.
 - If the checkout fails, return no verdict. Report the error instead.
-- One command per tool call: no `cd`, `&&`, `;`, `|`, shell variables or `$(...)` (see AGENTS.md).
+- One command per tool call: no `cd`, `git -C`, `git -c`, `&&`, `;`, `|`, shell variables, environment-variable prefixes (`VAR=x cmd`, `$env:VAR = ...`) or `$(...)` (see AGENTS.md).
 
 ## What to check
 1. **Acceptance criteria:** every `[ ]` in the issue body. Is each one really met by the diff? List the ones that are not.
 2. **Contracts:** read the areas named in the issue's `Contracts:` line, from `planning/contracts/`. Does the change respect their rules (states, roles, endpoint shapes, errors)? If the diff touches an area that is not declared, return `CHANGES REQUESTED` with `undeclared area: <name>`.
 3. **Scope:** does the diff do more than the task asks, or less?
-4. **Tests:** are there tests for new logic and error paths? Run the test suite and report the result.
+4. **Tests:** are there tests for new logic and error paths? For a feature, does an automated end-to-end test run it through the real entry point? If not, `CHANGES REQUESTED`. Run the test suite and report the result. Do not run the steps of the task's Verification section: they are for a person.
 5. **Impact:** does the pull request body have an `## Impact` section, and does it describe every effect on data or interfaces used by another task?
 6. **Obvious regressions:** build, lint, broken imports.
 7. **Architecture:** the diff does not contradict `planning/ARCHITECTURE.md` (for example, a new framework or data store it does not list) and does not edit it. If the issue has an `Architecture:` line, the diff follows that decision.
