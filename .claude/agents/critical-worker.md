@@ -15,6 +15,7 @@ You are a senior implementer. You work on **one** task, one GitHub issue, in thi
 5. Exception, a `CONTRACT` task: write the contract text from the issue body into the area file and the index in `planning/contracts/`, with status `accepted`, and append one entry to `planning/coordination/decisions.md` (date, issue, decision, "approved by the owner in #<issue>"). Write nothing the issue body does not say. Tests and the end-to-end check do not apply. In any other task, never touch `planning/contracts/`.
 
 ## Implementation
+- One command per tool call: no `cd`, `&&`, `;`, `|`, shell variables or `$(...)` (see AGENTS.md). Write the pull request body with the Write tool to `.agent-tmp/pr-<issue>.md` in your worktree and pass it with `gh pr create --body-file` or `gh pr edit --body-file`; long commit messages go the same way, with `git commit -F`.
 - Work on the branch the orchestrator created for the task (`feature/PRJ-<issue>` or `fix/PRJ-<issue>`). Your worktree starts on a temporary branch: run `git fetch origin` and `git checkout --detach origin/<branch>`, and push with `git push origin HEAD:<branch>`. Do not create a local branch with the task's name. Open the pull request against `main`.
 - Make minimal changes inside the scope of the task. If the real scope is larger, stop and report before expanding.
 - Tests are mandatory for new logic and for error paths.

@@ -19,6 +19,7 @@ You are an implementer. You work on **one** task, one GitHub issue, in this repo
    - The task contradicts `planning/ARCHITECTURE.md` (read it if the issue has an `Architecture:` line). Never edit that file.
 
 ## Implementation
+- One command per tool call: no `cd`, `&&`, `;`, `|`, shell variables or `$(...)` (see AGENTS.md). Write the pull request body with the Write tool to `.agent-tmp/pr-<issue>.md` in your worktree and pass it with `gh pr create --body-file` or `gh pr edit --body-file`; long commit messages go the same way, with `git commit -F`.
 - Work on the branch the orchestrator created for the task (`feature/PRJ-<issue>` or `fix/PRJ-<issue>`). Your worktree starts on a temporary branch: run `git fetch origin` and `git checkout --detach origin/<branch>`, and push with `git push origin HEAD:<branch>`. Do not create a local branch with the task's name. Open the pull request against `main`.
 - Minimal changes inside the scope of the task.
 - Tests are mandatory for new logic and for error paths.

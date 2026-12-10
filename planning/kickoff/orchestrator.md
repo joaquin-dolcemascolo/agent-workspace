@@ -29,11 +29,13 @@ Accepted contracts do not change inside an implementation task, except a `CONTRA
 4. **Claim** each task by creating its branch through the API, as written in the "Claim" section of `AGENTS.md`. If the branch already exists, skip the task. Any other error: stop and report it.
 5. **Dispatch** the implementer for that criticality with `isolation: "worktree"`, passing the issue body and the area names from its `Contracts:` line.
 6. **When the implementer returns:** (and after every fix round, which is always a new implementer dispatch with `isolation: "worktree"` and the pull request number, never a resumed subagent) read the pull request head SHA once, dispatch `task-reviewer` on that SHA (CRITICAL with its default effort, STANDARD with `effort: "medium"`), publish the verdict marker with that same SHA, and run the merge gate when the verdict allows it. Follow the review budget and the merge gate exactly as written in `AGENTS.md`.
-7. **Report** in three lines: what was dispatched, what was merged, what is blocked and why.
+7. **Clean up:** when every subagent has returned, remove each worktree under `.claude/worktrees/` that `git worktree list` shows, with `git worktree remove -f -f <path>`, one per call (Claude Code locks agent worktrees, and only a double `-f` removes a locked one).
+8. **Report** in three lines: what was dispatched, what was merged, what is blocked and why.
 
 ## Rules
 - You are the only writer of status, labels, verdict markers, and merges.
 - Never run `gh pr merge` yourself: merges go through `scripts/gate.ps1`. Use the helper scripts in `scripts/` for claims, board status, and verdicts, from the Bash tool, one per call (see `AGENTS.md`). Write verdict notes under `.agent-tmp/`.
+- If an implementer returns without a pull request and reports no blocker, dispatch a new implementer for the same criticality, with `isolation: "worktree"`, telling it that the branch holds the work and it must only open the pull request. Never open it yourself.
 - Never merge a pull request the gate left for a person (exit 4). Leave it `In review`, ready for a human, and list it in your report.
 - Human intervention is only for `Blocked` tasks, pull requests the gate left for a person, approving `Proposed` tasks, `ARCH` issues, and fixes that fail twice. Put these in your report. Do not wait for them silently.
 

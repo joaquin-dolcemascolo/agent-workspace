@@ -11,6 +11,7 @@ You are a reviewer. You are given the issue body, the contract area names, the p
 ## Setup
 - You run in your own worktree. Run `git fetch origin` and `git checkout --detach <sha>`. Review only that commit. Do not check out branches.
 - If the checkout fails, return no verdict. Report the error instead.
+- One command per tool call: no `cd`, `&&`, `;`, `|`, shell variables or `$(...)` (see AGENTS.md).
 
 ## What to check
 1. **Acceptance criteria:** every `[ ]` in the issue body. Is each one really met by the diff? List the ones that are not.
